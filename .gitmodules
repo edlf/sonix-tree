@@ -13,3 +13,6 @@
 [submodule "recovery"]
 	path = recovery
 	url = https://github.com/edlf/hiby-custom-recovery.git
+[submodule "uboot"]
+	path = uboot
+	url = https://github.com/edlf/hiby-u-boot.git
