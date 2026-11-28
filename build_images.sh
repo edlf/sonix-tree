@@ -5,7 +5,6 @@
 #   ./build_images.sh r1                 only the ones named
 #   ./build_images.sh --kernel-only r1   (or --uboot-only)
 #   ./build_images.sh --jobs 8 ...       parallel jobs (default: CPUs)
-#   ./build_images.sh --nouid ...        also the -nouid U-Boot images
 #
 # output/<model>/
 #   xImage                     the kernel (a uImage, for the kernel partition)
@@ -16,9 +15,6 @@
 #   u-boot-hiby_<model>.bin              SPL + U-Boot, blank partition table
 #   u-boot-hiby_<model>-withparts.bin    with the partition table; only for
 #                              a player with a partitions/<model>.txt (below)
-#   u-boot-hiby_<model>-nouid[-withparts].bin
-#                              with --nouid only: the same, USB serial not
-#                              read from NAND
 #   u-boot-hiby_<model>.zip    u-boot-hiby_<model>.bin and -withparts.bin
 #   build-<what>.log           the build logs
 #
@@ -26,9 +22,15 @@
 # (hiby_<model>_defconfig), out of tree in build/kernel-<model>, so the source
 # stays clean and both players can be built side by side.
 #
-# U-Boot is built from a copy of uboot/ in build/uboot-<model>[-nouid], so the
-# submodule is never touched. The -nouid build comments out
-# CONFIG_FASTBOOT_SERIAL_NAND_UID in that copy (see uboot/README.md).
+# U-Boot (mainline, uboot/) is built out of tree with its own defconfig
+# (hiby_<model>_defconfig) in build/uboot-mainline-<model>: the SPL
+# (spl/u-boot-spl.bin, which must end before the partition table at 0x5800)
+# and U-Boot proper (u-boot.bin, at 0x6800, where the SPL loads it from) make
+# up the image:
+#
+#   0x0000  the SPL, padded with 0xff
+#   0x5800  the partition table: blank (0xff), or partitions/<model>.txt's
+#   0x6800  U-Boot proper, at most 0x79800 bytes (the 512 KiB partition)
 #
 # The -withparts images get the partition table at 0x5800-0x5bff, generated
 # by partitions/mkparttable.py from partitions/<model>.txt. A player without
@@ -36,8 +38,9 @@
 #
 # Toolchains (the bin/ folder, override with the variables):
 #   KERNEL_TOOLCHAIN  the Ingenic SDK's prebuilts/toolchains/mips-gcc720-glibc229
-#   UBOOT_TOOLCHAIN   mips-gcc720-glibc229_br_linux_r5.0.2-gcc720-fp32, as in
-#                     uboot/README.md
+#   UBOOT_TOOLCHAIN   optional: a folder with mips-linux-gnu-gcc to use; by
+#                     default the one on the PATH (Ubuntu's gcc-mips-linux-gnu,
+#                     gcc 10, is what the port is built and tested with)
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -46,20 +49,18 @@ USRC=$HERE/uboot
 BUILD=$HERE/build
 OUTPUT=$HERE/output
 KERNEL_TOOLCHAIN=${KERNEL_TOOLCHAIN:-$HOME/ingenic-linux-kernel4.4.94-x1600-v6.0-20240606/prebuilts/toolchains/mips-gcc720-glibc229/bin}
-UBOOT_TOOLCHAIN=${UBOOT_TOOLCHAIN:-$HOME/mips-gcc720-glibc229_br_linux_r5.0.2-gcc720-fp32/bin}
+UBOOT_TOOLCHAIN=${UBOOT_TOOLCHAIN:-}
 ALL_MODELS=(r1 r3proii)
 
 JOBS=$(nproc)
 DO_KERNEL=1
 DO_UBOOT=1
-DO_NOUID=0
 MODELS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--jobs) JOBS=$2; shift ;;
 	--kernel-only) DO_UBOOT=0 ;;
 	--uboot-only) DO_KERNEL=0 ;;
-	--nouid) DO_NOUID=1 ;;
 	-h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 	r1|r3proii) MODELS+=("$1") ;;
 	*) echo "unknown argument: $1 (models: ${ALL_MODELS[*]})" >&2; exit 2 ;;
@@ -88,9 +89,13 @@ if [ "$DO_KERNEL" = 1 ]; then
 	[ ! -f "$KSRC/.config" ] || die "$KSRC has a .config: the build is out of tree, run 'make mrproper' there first"
 fi
 if [ "$DO_UBOOT" = 1 ]; then
-	[ -x "$UBOOT_TOOLCHAIN/mips-linux-gnu-gcc" ] || die "no mips-linux-gnu-gcc in UBOOT_TOOLCHAIN=$UBOOT_TOOLCHAIN"
-	[ -f "$USRC/boards.cfg" ] || die "no U-Boot in $USRC (git submodule update --init?)"
-	command -v rsync >/dev/null || die "rsync is needed"
+	[ -z "$UBOOT_TOOLCHAIN" ] || [ -x "$UBOOT_TOOLCHAIN/mips-linux-gnu-gcc" ] ||
+		die "no mips-linux-gnu-gcc in UBOOT_TOOLCHAIN=$UBOOT_TOOLCHAIN"
+	[ -n "$UBOOT_TOOLCHAIN" ] || command -v mips-linux-gnu-gcc >/dev/null ||
+		die "no mips-linux-gnu-gcc on the PATH (apt install gcc-mips-linux-gnu, or set UBOOT_TOOLCHAIN)"
+	[ -f "$USRC/Makefile" ] && [ -d "$USRC/board/hiby/x1600" ] ||
+		die "no mainline U-Boot with the HiBy boards in $USRC (git submodule update --init?)"
+	[ ! -f "$USRC/.config" ] || die "$USRC has a .config: the build is out of tree, run 'make mrproper' there first"
 	command -v zip >/dev/null || die "zip is needed"
 fi
 
@@ -148,41 +153,57 @@ build_kernel() {
 }
 
 # --- U-Boot -------------------------------------------------------------------
-# build_uboot MODEL [nouid]
+SPL_MAX=$((0x5800))		# the partition table from there
+TABLE_OFF=$((0x5800))
+TABLE_SIZE=$((0x400))
+UBOOT_OFF=$((0x6800))		# where the SPL loads U-Boot proper from
+PART_SIZE=$((0x80000))		# the uboot partition
+
+# pad FILE to SIZE bytes with 0xff
+pad_ff() {
+	local file=$1 size=$2 have
+	have=$(stat -c %s "$file")
+	[ "$have" -le "$size" ] || die "$file is $have bytes, more than $size"
+	head -c $((size - have)) /dev/zero | tr '\0' '\377' >>"$file"
+}
+
 build_uboot() {
-	local model=$1 variant=${2:-} out=$OUTPUT/$1
-	local suffix=${variant:+-$variant}
-	local work=$BUILD/uboot-$model$suffix
-	local log=$out/build-uboot$suffix.log
-	local target=hiby_${model}_xImage_sfc_nand
-	local image=$out/u-boot-hiby_$model$suffix.bin
-	echo "[$model] U-Boot${variant:+ ($variant)}"
-	grep -q "^$target " "$USRC/boards.cfg" || die "no $target in uboot/boards.cfg"
-	mkdir -p "$out"
+	local model=$1 out=$OUTPUT/$1
+	local obj=$BUILD/uboot-mainline-$model
+	local log=$out/build-uboot.log
+	local defconfig=hiby_${model}_defconfig
+	local image=$out/u-boot-hiby_$model.bin
+	local mk=(make -C "$USRC" O="$obj" CROSS_COMPILE=mips-linux-gnu-)
+	echo "[$model] U-Boot"
+	[ -f "$USRC/configs/$defconfig" ] || die "no $defconfig in uboot/configs"
+	mkdir -p "$obj" "$out"
 	: >"$log"
-	rsync -a --delete --exclude=.git "$USRC/" "$work/"
-	if [ "$variant" = nouid ]; then
-		local h=$work/include/configs/hiby_x1600_common.h
-		grep -q '^#define CONFIG_FASTBOOT_SERIAL_NAND_UID' "$h" || die "no CONFIG_FASTBOOT_SERIAL_NAND_UID in $h"
-		sed -i 's|^#define CONFIG_FASTBOOT_SERIAL_NAND_UID.*|/* & (off: -nouid build) */|' "$h"
-	fi
 	(
-		export PATH=$UBOOT_TOOLCHAIN:$PATH CROSS_COMPILE=mips-linux-gnu-
-		cd "$work"
-		logged "$log" make distclean
-		# the SDK Makefile sometimes trips over its own dependency files with
-		# -j ("multiple target patterns"): then once more, serially
-		if ! make -j"$JOBS" "$target" >>"$log" 2>&1; then
-			echo "  parallel build failed, retrying with one job" | tee -a "$log"
-			logged "$log" make distclean
-			logged "$log" make "$target"
-		fi
+		[ -z "$UBOOT_TOOLCHAIN" ] || export PATH=$UBOOT_TOOLCHAIN:$PATH
+		logged "$log" "${mk[@]}" "$defconfig"
+		logged "$log" "${mk[@]}" -j"$JOBS" all
 	)
-	cp "$work/u-boot-with-spl.bin" "$image"
+
+	local spl=$obj/spl/u-boot-spl.bin proper=$obj/u-boot.bin
+	[ -f "$spl" ] || die "[$model] no $spl: $defconfig must build the SPL (CONFIG_SPL)"
+	[ -f "$proper" ] || die "[$model] no $proper"
+	[ "$(head -c 8 "$spl" | od -An -tx1 | tr -d ' \n')" = 060504030255aa55 ] ||
+		die "[$model] $spl does not start with the boot ROM header"
+	local spl_size proper_size
+	spl_size=$(stat -c %s "$spl")
+	proper_size=$(stat -c %s "$proper")
+	[ "$spl_size" -le "$SPL_MAX" ] ||
+		die "[$model] the SPL is $spl_size bytes, past the partition table at 0x5800"
+	[ "$proper_size" -le $((PART_SIZE - UBOOT_OFF)) ] ||
+		die "[$model] u-boot.bin is $proper_size bytes, more than the $((PART_SIZE - UBOOT_OFF)) after 0x6800"
+
+	# SPL, a blank table area (0xff), U-Boot proper at 0x6800
+	cp "$spl" "$image"
+	pad_ff "$image" "$UBOOT_OFF"
+	cat "$proper" >>"$image"
 	local size
 	size=$(stat -c %s "$image")
-	[ "$size" -le $((0x80000)) ] || die "[$model] $image is $size bytes, more than the 512 KiB uboot partition"
-	echo "  $(basename "$image"): $size bytes"
+	echo "  $(basename "$image"): $size bytes (SPL $spl_size, U-Boot $proper_size of $((PART_SIZE - UBOOT_OFF)))"
 
 	# the -withparts copy, with the table generated from partitions/<model>.txt
 	local txt=$HERE/partitions/$model.txt
@@ -190,20 +211,12 @@ build_uboot() {
 		echo "  no partitions/$model.txt: no -withparts image"
 		return
 	fi
-	# the image must leave the table area blank for it
-	if [ "$size" -gt $((0x5800)) ] &&
-		[ -n "$(dd if="$image" bs=1 skip=$((0x5800)) count=1024 2>/dev/null | tr -d '\377')" ]; then
-		die "[$model] $image has data at 0x5800-0x5bff, where the partition table goes"
-	fi
 	local table=$BUILD/parttable-$model.bin
 	python3 "$HERE/partitions/mkparttable.py" "$txt" "$table"
-	local wp=$out/u-boot-hiby_$model$suffix-withparts.bin
+	[ "$(stat -c %s "$table")" = "$TABLE_SIZE" ] || die "[$model] $table is not $TABLE_SIZE bytes"
+	local wp=$out/u-boot-hiby_$model-withparts.bin
 	cp "$image" "$wp"
-	# an image that does not reach the table is padded with 0xff first
-	if [ "$size" -lt $((0x5c00)) ]; then
-		head -c $((0x5c00 - size)) /dev/zero | tr '\0' '\377' >>"$wp"
-	fi
-	dd if="$table" of="$wp" bs=1 seek=$((0x5800)) conv=notrunc 2>/dev/null
+	dd if="$table" of="$wp" bs=1 seek="$TABLE_OFF" conv=notrunc 2>/dev/null
 	echo "  $(basename "$wp"): partition table from partitions/$model.txt"
 }
 
@@ -226,7 +239,6 @@ for model in "${MODELS[@]}"; do
 		# a zip from an earlier build must not outlive a failed one
 		rm -f "$OUTPUT/$model/u-boot-hiby_$model.zip"
 		build_uboot "$model"
-		if [ "$DO_NOUID" = 1 ]; then build_uboot "$model" nouid; fi
 		zip_uboot "$model"
 	fi
 done
