@@ -38,20 +38,14 @@
 #                                            (recovery/assets/fonts); without
 #                                            it the app falls back to its
 #                                            built-in font
-#   /usr/share/zees-recovery/u-boot-hiby_<model>.bin (+ .md5)
-#                                            Zee's bootloader, for the
-#                                            recovery's "Install fastboot"
-#                                            (output/<model>/, from
-#                                            ./build_images.sh). The base
-#                                            image, partition table area
-#                                            blank: the recovery copies the
-#                                            player's own table in. Left
-#                                            out, with a warning, when it has
-#                                            not been built.
 #   /usr/share/zees-recovery/partition-table.bin (+ .md5)
 #                                            the table of partitions/<model>.txt
 #                                            the player's is checked against
-#                                            before the install
+#                                            before "Install fastboot". The
+#                                            bootloader itself is not in the
+#                                            recovery: it comes from the
+#                                            microSD card
+#                                            (u-boot-hiby_<model>.zip)
 # Then it is trimmed: HiBy's recoveryd, and the Bluetooth, D-Bus (with
 # sys_server), time sync and audio stacks go, with the time zones, web pages
 # and GLib/XML/locale data, and every shared library nothing left links to
@@ -185,24 +179,13 @@ else
 	echo "  warning: no ${FONT#"$HERE"/}: the recovery will use its built-in font" >&2
 fi
 
-UBOOT=$HERE/output/$MODEL/u-boot-hiby_$MODEL.bin
+# The table the player's is checked against before "Install fastboot"
+# (recovery/src/parttable.h); the bootloader itself comes from the card.
 PARTS=$HERE/partitions/$MODEL.txt
-if [ ! -f "$UBOOT" ]; then
-	echo "  warning: no ${UBOOT#"$HERE"/} (./build_images.sh): \"Install fastboot\" will not be offered" >&2
-elif [ ! -f "$PARTS" ]; then
+if [ ! -f "$PARTS" ]; then
 	echo "  warning: no ${PARTS#"$HERE"/}: \"Install fastboot\" will not be offered (it checks the player's table)" >&2
 else
-	# the SPL header the boot ROM wants, and a blank partition table area
-	[ "$(head -c 8 "$UBOOT" | od -An -tx1 | tr -d ' \n')" = 060504030255aa55 ] ||
-		die "${UBOOT#"$HERE"/} does not start with an SPL header"
-	[ "$(dd if="$UBOOT" bs=1 skip=$((0x5800)) count=1024 2>/dev/null | tr -d '\377' | wc -c)" = 0 ] ||
-		die "${UBOOT#"$HERE"/} has a partition table in it (use the base image, not -withparts)"
 	mkdir -p "$R/usr/share/zees-recovery"
-	install -m 0644 "$UBOOT" "$R/usr/share/zees-recovery/"
-	md5sum "$UBOOT" | cut -d' ' -f1 >"$R/usr/share/zees-recovery/u-boot-hiby_$MODEL.bin.md5"
-	echo "  bundled ${UBOOT#"$HERE"/} ($(stat -c %s "$UBOOT") bytes)"
-	# the table the player's is checked against before the install
-	# (recovery/src/parttable.h)
 	TABLE=$R/usr/share/zees-recovery/partition-table.bin
 	python3 "$HERE/partitions/mkparttable.py" "$PARTS" "$TABLE"
 	md5sum "$TABLE" | cut -d' ' -f1 >"$TABLE.md5"

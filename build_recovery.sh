@@ -26,7 +26,8 @@
 #   1. the stock recovery root fs: ./extract_firmware.sh --recovery DUMP MODEL
 #      (once; the .upt firmware does not contain it)
 #   2. kernel and U-Boot: ./build_images.sh MODEL (incremental). The U-Boot
-#      image is bundled for the recovery's "Install fastboot" (R1).
+#      is not part of the recovery: "Install fastboot" takes it from the
+#      microSD card (copy output/<model>/u-boot-hiby_<model>.zip there).
 #   3. the recovery app: make -C recovery MODEL=MODEL (its toolchain, LVGL
 #      and FreeType are its own, in recovery/deps/)
 #   4. the image: ./pack_recovery.sh [--kernel] MODEL. With the Sonix kernel
@@ -98,7 +99,6 @@ for MODEL in "${MODELS[@]}"; do
 				[ -e "$OUT/$f" ] || die "--no-build: no output/$MODEL/$f"
 			done
 		fi
-		[ -f "$OUT/u-boot-hiby_$MODEL.bin" ] || echo "no output/$MODEL/u-boot-hiby_$MODEL.bin: \"Install fastboot\" will not be offered"
 		echo "using what output/$MODEL has"
 	elif [ $STOCK_KERNEL = 1 ]; then
 		"$HERE/build_images.sh" --jobs "$JOBS" --uboot-only "$MODEL"
