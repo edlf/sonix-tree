@@ -47,9 +47,15 @@ done
 [ -n "$(fastboot devices)" ] ||
 	die "no player in fastboot: hold Play/Pause at power-on (Zee's bootloader), then run this again"
 
+# flash PARTITION FILE, then give the player a second to clear its busy flag
+flash() {
+	fastboot flash "$1" "$2"
+	sleep 1
+}
+
 echo "=== flashing the $MODEL system"
-fastboot flash kernel "$KERNEL"
-fastboot flash rootfs "$ROOTFS"
+flash kernel "$KERNEL"
+flash rootfs "$ROOTFS"
 if [ $ERASE_OTA = 1 ]; then
 	fastboot erase ota
 fi

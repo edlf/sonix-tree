@@ -10,17 +10,24 @@
 #   rootfs-system.squashfs     the system root fs           -> rootfs
 #   kernel2-recovery.xImage    Zee's Recovery: the kernel   -> kernel2
 #   rootfs2-recovery.squashfs  Zee's Recovery: its root fs  -> rootfs2
-#   flash.sh, flash.bat        flash all of it, or "system" / "recovery" only
+#   u-boot-hiby_<model>.bin    Zee's bootloader (SPL + U-Boot, blank
+#                              partition table: the player keeps its own)
+#                                                           -> uboot
+#   flash.sh, flash.bat        flash the system and recovery, or "system" /
+#                              "recovery" / "uboot" only
 #   README.txt                 how
 #
-# The images come from ./pack_firmware.sh (output/<model>/kernel-6.6/) and
-# ./build_recovery.sh (output/<model>/); build them first. <version> is
+# The images come from ./pack_firmware.sh (output/<model>/kernel-6.6/),
+# ./build_recovery.sh and ./build_uboot.sh (output/<model>/); build them
+# first. <version> is
 # sonix-tree's `git describe`.
 #
 # The flash scripts need fastboot (Android platform-tools) and the player in
 # the fastboot of Zee's bootloader. They check that the player is the one the
 # images are for (fastboot's "product": hiby_r1 / hiby_r3proii) before
-# writing anything.
+# writing anything, and wait a second after each flash, until the player's
+# busy flag is cleared. The bootloader is only written when asked for
+# ("uboot"): it is the one image a failed write leaves nothing to boot from.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -51,6 +58,8 @@ write_flash_sh() { # MODEL NAME FILE
 #   ./flash.sh               the system and Zee's Recovery
 #   ./flash.sh system        only the system (kernel, rootfs)
 #   ./flash.sh recovery      only the recovery (kernel2, rootfs2)
+#   ./flash.sh uboot         only the bootloader (uboot); keeps the player's
+#                            partition table
 #   ./flash.sh ... --no-reboot   stay in fastboot afterwards
 #
 # The player has to be in the fastboot of Zee's bootloader: hold Play/Pause
@@ -63,9 +72,9 @@ WHAT=all
 REBOOT=1
 for a in "\$@"; do
 	case "\$a" in
-	all|system|recovery) WHAT=\$a ;;
+	all|system|recovery|uboot) WHAT=\$a ;;
 	--no-reboot) REBOOT=0 ;;
-	*) echo "usage: \$0 [all|system|recovery] [--no-reboot]"; exit 1 ;;
+	*) echo "usage: \$0 [all|system|recovery|uboot] [--no-reboot]"; exit 1 ;;
 	esac
 done
 
@@ -80,18 +89,32 @@ if [ "\$product" != "hiby_$1" ]; then
 	exit 1
 fi
 
-if [ "\$WHAT" != recovery ]; then
+# flash PARTITION FILE, then give the player a second to clear its busy flag
+flash() {
+	"\$FB" flash "\$1" "\$2"
+	sleep 1
+}
+
+if [ "\$WHAT" = all ] || [ "\$WHAT" = system ]; then
 	echo "=== system"
-	"\$FB" flash kernel kernel-system.xImage
-	"\$FB" flash rootfs rootfs-system.squashfs
+	flash kernel kernel-system.xImage
+	flash rootfs rootfs-system.squashfs
 fi
-if [ "\$WHAT" != system ]; then
+if [ "\$WHAT" = all ] || [ "\$WHAT" = recovery ]; then
 	echo "=== recovery"
-	"\$FB" flash kernel2 kernel2-recovery.xImage
-	"\$FB" flash rootfs2 rootfs2-recovery.squashfs
+	flash kernel2 kernel2-recovery.xImage
+	flash rootfs2 rootfs2-recovery.squashfs
+fi
+if [ "\$WHAT" = uboot ]; then
+	echo "=== bootloader"
+	flash uboot u-boot-hiby_$1.bin
 fi
 if [ \$REBOOT = 1 ]; then
-	if [ "\$WHAT" = recovery ]; then "\$FB" reboot recovery; else "\$FB" reboot; fi
+	case "\$WHAT" in
+	recovery) "\$FB" reboot recovery ;;
+	uboot) "\$FB" reboot bootloader ;;
+	*) "\$FB" reboot ;;
+	esac
 fi
 echo "done"
 EOF
@@ -107,6 +130,8 @@ rem
 rem   flash.bat               the system and Zee's Recovery
 rem   flash.bat system        only the system (kernel, rootfs)
 rem   flash.bat recovery      only the recovery (kernel2, rootfs2)
+rem   flash.bat uboot         only the bootloader (uboot); keeps the player's
+rem                           partition table
 rem   flash.bat ... --no-reboot   stay in fastboot afterwards
 rem
 rem The player has to be in the fastboot of Zee's bootloader: hold Play/Pause
@@ -118,8 +143,8 @@ set WHAT=all
 set REBOOT=1
 :args
 if "%~1"=="" goto argsdone
-if /i "%~1"=="all" (set WHAT=all) else if /i "%~1"=="system" (set WHAT=system) else if /i "%~1"=="recovery" (set WHAT=recovery) else if /i "%~1"=="--no-reboot" (set REBOOT=0) else (
-	echo usage: flash.bat [all^|system^|recovery] [--no-reboot]
+if /i "%~1"=="all" (set WHAT=all) else if /i "%~1"=="system" (set WHAT=system) else if /i "%~1"=="recovery" (set WHAT=recovery) else if /i "%~1"=="uboot" (set WHAT=uboot) else if /i "%~1"=="--no-reboot" (set REBOOT=0) else (
+	echo usage: flash.bat [all^|system^|recovery^|uboot] [--no-reboot]
 	goto fail
 )
 shift
@@ -144,21 +169,37 @@ if not "%PRODUCT%"=="hiby_$1" (
 	goto fail
 )
 
-if not "%WHAT%"=="recovery" (
+set DOSYS=0
+set DOREC=0
+if "%WHAT%"=="all" (set DOSYS=1& set DOREC=1)
+if "%WHAT%"=="system" set DOSYS=1
+if "%WHAT%"=="recovery" set DOREC=1
+if "%DOSYS%"=="1" (
 	echo === system
-	fastboot flash kernel kernel-system.xImage || goto fail
-	fastboot flash rootfs rootfs-system.squashfs || goto fail
+	call :flash kernel kernel-system.xImage || goto fail
+	call :flash rootfs rootfs-system.squashfs || goto fail
 )
-if not "%WHAT%"=="system" (
+if "%DOREC%"=="1" (
 	echo === recovery
-	fastboot flash kernel2 kernel2-recovery.xImage || goto fail
-	fastboot flash rootfs2 rootfs2-recovery.squashfs || goto fail
+	call :flash kernel2 kernel2-recovery.xImage || goto fail
+	call :flash rootfs2 rootfs2-recovery.squashfs || goto fail
+)
+if "%WHAT%"=="uboot" (
+	echo === bootloader
+	call :flash uboot u-boot-hiby_$1.bin || goto fail
 )
 if "%REBOOT%"=="1" (
-	if "%WHAT%"=="recovery" (fastboot reboot recovery) else (fastboot reboot)
+	if "%WHAT%"=="recovery" (fastboot reboot recovery) else if "%WHAT%"=="uboot" (fastboot reboot bootloader) else (fastboot reboot)
 )
 echo done
 pause
+exit /b 0
+
+rem flash PARTITION FILE, then give the player a second to clear its busy flag
+:flash
+fastboot flash %1 %2
+if errorlevel 1 exit /b 1
+ping -n 2 127.0.0.1 >nul
 exit /b 0
 
 :fail
@@ -173,6 +214,7 @@ Sonix for the HiBy $2 ($VERSION)
 
   kernel-system.xImage, rootfs-system.squashfs      the system
   kernel2-recovery.xImage, rootfs2-recovery.squashfs  Zee's Recovery
+  u-boot-hiby_$1.bin                                Zee's bootloader
 
 1. Put the player in fastboot: hold Play/Pause while powering it on. This
    needs Zee's bootloader (Advanced > Install fastboot in Zee's Recovery).
@@ -181,6 +223,9 @@ Sonix for the HiBy $2 ($VERSION)
      Windows:        flash.bat   (fastboot.exe in this folder or on the PATH)
    "system" or "recovery" after it flashes only that part. The script checks
    the player is a $2 before it writes anything.
+3. To update the bootloader itself: ./flash.sh uboot (flash.bat uboot).
+   It is not part of the default: a write that fails there leaves the
+   player with nothing to boot. It keeps the player's partition table.
 
 fastboot is part of Android platform-tools:
 https://developer.android.com/tools/releases/platform-tools
@@ -193,13 +238,15 @@ for model in "${MODELS[@]}"; do
 	case $model in r1) name=R1 ;; r3proii) name="R3 Pro II" ;; esac
 	k66=$HERE/output/$model/kernel-6.6
 	files=("$k66/kernel-system.xImage" "$k66/rootfs-system.squashfs"
-		"$HERE/output/$model/kernel2-recovery.xImage" "$HERE/output/$model/rootfs2-recovery.squashfs")
+		"$HERE/output/$model/kernel2-recovery.xImage" "$HERE/output/$model/rootfs2-recovery.squashfs"
+		"$HERE/output/$model/u-boot-hiby_$model.bin")
 	for f in "${files[@]:0:2}"; do
 		[ -f "$f" ] || die "[$model] no ${f#"$HERE"/}: run ./pack_firmware.sh"
 	done
 	for f in "${files[@]:2:2}"; do
 		[ -f "$f" ] || die "[$model] no ${f#"$HERE"/}: run ./build_recovery.sh $model"
 	done
+	[ -f "${files[4]}" ] || die "[$model] no ${files[4]#"$HERE"/}: run ./build_uboot.sh $model"
 
 	dir=sonix-$model-$VERSION
 	stage=$HERE/build/release/$dir

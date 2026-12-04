@@ -39,9 +39,15 @@ done
 [ -n "$(fastboot devices)" ] ||
 	die "no player in fastboot: hold Play/Pause at power-on (Zee's bootloader), then run this again"
 
+# flash PARTITION FILE, then give the player a second to clear its busy flag
+flash() {
+	fastboot flash "$1" "$2"
+	sleep 1
+}
+
 echo "=== flashing the $MODEL recovery"
-fastboot flash kernel2 "$KERNEL"
-fastboot flash rootfs2 "$ROOTFS"
+flash kernel2 "$KERNEL"
+flash rootfs2 "$ROOTFS"
 if [ $REBOOT = 1 ]; then
 	fastboot reboot recovery
 fi
