@@ -1,0 +1,5 @@
+# Locally computed, from the tarball Buildroot makes of the git tree
+# (ldacBT and its AOSP libldac submodule).
+sha256  d0d0c79e2df34717bc3050caaee0d49825db242e7a46aed5adf0704eef2d9dee  libldac-6579bd585a618f2e1612b3c1650d2b7fcfb1d43f-git4.tar.gz
+sha256  c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4  LICENSE
+sha256  2fdf859264d3d799cef9eb2e3cf3effc99d2782667eae1fd518d70d121cbac59  libldac/NOTICE

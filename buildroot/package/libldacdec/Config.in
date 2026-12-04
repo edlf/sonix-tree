@@ -1,0 +1,8 @@
+config BR2_PACKAGE_LIBLDACDEC
+	bool "libldacdec"
+	help
+	  An LDAC decoder, for bluez-alsa's LDAC input (receiving LDAC
+	  from a phone). Built from source; the project states no
+	  licence (see libldacdec.mk).
+
+	  https://github.com/anonymix007/libldacdec

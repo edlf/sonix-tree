@@ -20,12 +20,15 @@
 #                                  the kernel's own modules
 #   recovery-hiby_<model>.zip      both of the above (only rootfs2 with
 #                                  --stock-kernel)
-#   u-boot-hiby_<model>.zip        the U-Boot images (from build_images.sh)
+#   u-boot-hiby_<model>.zip        the U-Boot images (from build_uboot.sh)
 #
 # The steps, per player:
 #   1. the stock recovery root fs: ./extract_firmware.sh --recovery DUMP MODEL
 #      (once; the .upt firmware does not contain it)
-#   2. kernel and U-Boot: ./build_images.sh MODEL (incremental). The U-Boot
+#   2. U-Boot: ./build_uboot.sh MODEL (incremental). The kernel is the 4.4
+#      Sonix one already in output/<model>/ (xImage, modules/,
+#      modules.builtin): its source is no longer in this tree, so without
+#      those files only --stock-kernel works. The U-Boot
 #      is not part of the recovery: "Install fastboot" takes it from the
 #      microSD card (copy output/<model>/u-boot-hiby_<model>.zip there).
 #   3. the recovery app: make -C recovery MODEL=MODEL (its toolchain, LVGL
@@ -100,10 +103,13 @@ for MODEL in "${MODELS[@]}"; do
 			done
 		fi
 		echo "using what output/$MODEL has"
-	elif [ $STOCK_KERNEL = 1 ]; then
-		"$HERE/build_images.sh" --jobs "$JOBS" --uboot-only "$MODEL"
 	else
-		"$HERE/build_images.sh" --jobs "$JOBS" "$MODEL"
+		if [ $STOCK_KERNEL = 0 ]; then
+			for f in xImage modules.builtin modules; do
+				[ -e "$OUT/$f" ] || die "no output/$MODEL/$f: the 4.4 Sonix kernel is no longer built here; use --stock-kernel"
+			done
+		fi
+		"$HERE/build_uboot.sh" --jobs "$JOBS" "$MODEL"
 	fi
 
 	step "$MODEL" "3/4 recovery app"

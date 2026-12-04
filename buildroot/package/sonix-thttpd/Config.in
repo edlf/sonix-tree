@@ -1,0 +1,13 @@
+config BR2_PACKAGE_SONIX_THTTPD
+	bool "sonix-thttpd"
+	depends on BR2_USE_MMU # fork()
+	select BR2_PACKAGE_LIBXCRYPT if BR2_TOOLCHAIN_USES_GLIBC
+	help
+	  thttpd 2.29, the small web server that serves Sonix Player's
+	  Wi-Fi transfer page and runs the player as its CGI programs
+	  (see src/system/net/wifitransfer.c in the player).
+
+	  Buildroot dropped its own thttpd package as unmaintained;
+	  this one is ours, hence the name.
+
+	  https://acme.com/software/thttpd/

@@ -1,0 +1,6 @@
+source "$BR2_EXTERNAL_SONIX_PATH/package/libldac/Config.in"
+source "$BR2_EXTERNAL_SONIX_PATH/package/sonix-thttpd/Config.in"
+source "$BR2_EXTERNAL_SONIX_PATH/package/libldacdec/Config.in"
+source "$BR2_EXTERNAL_SONIX_PATH/package/sonix-shairport/Config.in"
+source "$BR2_EXTERNAL_SONIX_PATH/package/sonix-lvgl/Config.in"
+source "$BR2_EXTERNAL_SONIX_PATH/package/sonix-player/Config.in"

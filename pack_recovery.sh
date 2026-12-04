@@ -10,13 +10,14 @@
 #
 # (build_recovery.sh runs all of it.)
 #
-# --kernel: the recovery runs the Sonix kernel (output/<model>/xImage, from
-# ./build_images.sh) instead of the stock one in kernel2. The kernel modules
+# --kernel: the recovery runs the Sonix kernel (output/<model>/xImage, the
+# 4.4 one: its source is no longer in this tree, so it has to be there from
+# an earlier build) instead of the stock one in kernel2. The kernel modules
 # then have to be the ones built with it, and the Sonix kernel has many
 # drivers built in that the stock root fs loads as modules (keys,
 # backlight, GPIO, I2C...). So module_driver/ is put together here, the way
 # the Sonix firmware packer does it for the main system, from what
-# ./build_images.sh leaves in output/<model>/:
+# that build left in output/<model>/:
 #   - the stock recovery's module_driver/
 #   - recovery/overlay/<model>/: the loader scripts the Sonix firmware
 #     changes (driver_default_init_script.sh and the scripts it gained) and
@@ -144,9 +145,9 @@ if [ $WITH_KERNEL = 1 ]; then
 	XIMAGE=$OUTK/xImage
 	OVERLAY=$HERE/recovery/overlay/$MODEL
 	for f in "$XIMAGE" "$OUTK/modules.builtin"; do
-		[ -f "$f" ] || die "no ${f#"$HERE"/}: run ./build_images.sh --kernel-only $MODEL"
+		[ -f "$f" ] || die "no ${f#"$HERE"/}: the 4.4 Sonix kernel is no longer built here; pack without --kernel"
 	done
-	[ -d "$OUTK/modules" ] || die "no ${OUTK#"$HERE"/}/modules/: run ./build_images.sh --kernel-only $MODEL"
+	[ -d "$OUTK/modules" ] || die "no ${OUTK#"$HERE"/}/modules/: the 4.4 Sonix kernel is no longer built here; pack without --kernel"
 	[ -d "$OVERLAY/module_driver" ] || die "no ${OVERLAY#"$HERE"/}/module_driver/"
 	[ "$(stat -c %s "$XIMAGE")" -le $KERNEL_PART_SIZE ] || die "${XIMAGE#"$HERE"/} does not fit kernel2"
 	echo "=== the Sonix kernel's modules"

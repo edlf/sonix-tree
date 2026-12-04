@@ -1,6 +1,6 @@
 #!/bin/bash
 # Flashes the Sonix system (kernel + rootfs) with fastboot, from what
-# ./pack_firmware.sh left in output/<model>/:
+# ./pack_firmware.sh left in output/<model>/kernel-6.6/:
 #
 #   ./flash_system.sh                 r1
 #   ./flash_system.sh r3proii
@@ -10,8 +10,8 @@
 #                                     fastboot request and the boot logo choice)
 #   ./flash_system.sh --no-reboot     stay in fastboot afterwards
 #
-#   output/<model>/kernel-system.xImage   -> kernel
-#   output/<model>/rootfs-system.squashfs -> rootfs
+#   output/<model>/kernel-6.6/kernel-system.xImage   -> kernel
+#   output/<model>/kernel-6.6/rootfs-system.squashfs -> rootfs
 #
 # The two come out of the same .upt, so the modules in the root fs are that
 # kernel's: flash them together. The player has to be in the fastboot of Zee's
@@ -38,8 +38,8 @@ while [ $# -gt 0 ]; do
 	shift
 done
 
-KERNEL=$HERE/output/$MODEL/kernel-system.xImage
-ROOTFS=$HERE/output/$MODEL/rootfs-system.squashfs
+KERNEL=$HERE/output/$MODEL/kernel-6.6/kernel-system.xImage
+ROOTFS=$HERE/output/$MODEL/kernel-6.6/rootfs-system.squashfs
 command -v fastboot >/dev/null || die "fastboot is needed (android-tools / platform-tools)"
 for f in "$KERNEL" "$ROOTFS"; do
 	[ -f "$f" ] || die "no ${f#"$HERE"/}: run ./pack_firmware.sh"

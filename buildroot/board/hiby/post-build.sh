@@ -1,0 +1,31 @@
+#!/bin/sh
+# Runs on the finished target tree before the rootfs image is made.
+# $1: the target directory.
+set -e
+TARGET_DIR="$1"
+
+# Start scripts Buildroot's packages install that the firmware does not want
+# run at boot. The stock firmware ran none of these: no system log daemons, no
+# ntpd or crond (the player sets the clock with ntpdate itself), and
+# bluetoothd is started by the player when Bluetooth is switched on
+# (S80_bt_init, bt_init), not unconditionally.
+for s in S01syslogd S02klogd S49ntp S50crond S40bluetoothd; do
+	rm -f "$TARGET_DIR/etc/init.d/$s"
+done
+
+# Mount points. The root is a read-only squashfs, so whatever mounts here
+# cannot make its own directory: /usr/data is where S21mount_ubifs puts the
+# userdata partition (and /data links to it), /mnt/sd_0 is where the player
+# mounts the microSD card, /mnt/udisk_0/disk_1 the stock USB-disk mount.
+mkdir -p "$TARGET_DIR/usr/data" "$TARGET_DIR/mnt/sd_0" "$TARGET_DIR/mnt/udisk_0/disk_1"
+
+# Tools that come with libraries the player's daemons need, and that nothing
+# on the device runs: glib's GObject-introspection compilers (and the library
+# only they use), pcre2's grep and test programs (and the POSIX wrapper only
+# pcre2test uses). About 1 MB the root fs partition has no room for.
+rm -f "$TARGET_DIR"/usr/bin/gi-compile-repository \
+	"$TARGET_DIR"/usr/bin/gi-decompile-typelib \
+	"$TARGET_DIR"/usr/bin/gi-inspect-typelib \
+	"$TARGET_DIR"/usr/lib/libgirepository-2.0.so* \
+	"$TARGET_DIR"/usr/bin/pcre2grep "$TARGET_DIR"/usr/bin/pcre2test \
+	"$TARGET_DIR"/usr/lib/libpcre2-posix.so*

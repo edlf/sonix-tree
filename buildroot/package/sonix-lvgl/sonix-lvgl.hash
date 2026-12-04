@@ -1,0 +1,3 @@
+# Locally computed: GitHub's archive of the v9.6.0 tag. Its src/ is the same,
+# file for file, as the tag's git checkout the player's Makefile clones.
+sha256  b20ee3acc1bba13c62d854f9ebd62e4c51e0b443b1e0225892e86442defa84df  sonix-lvgl-9.6.0.tar.gz

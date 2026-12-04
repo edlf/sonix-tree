@@ -1,0 +1,54 @@
+From: Sonix firmware
+Subject: [PATCH] adbd: bind the FunctionFS gadget once it has its descriptors
+
+adbd already speaks FunctionFS when /dev/usb-ffs/adb/ep0 is there, but a
+configfs gadget only reaches the host once something writes the USB
+controller's name into its UDC file, and that can only be done after every
+function has its descriptors -- that is, after adbd has written them. Run
+/sbin/usb_adb_enable.sh, which does it, after each successful setup, as the
+adbd of the HiBy players' stock firmware does (its start scripts make the
+gadget and expect this).
+
+Also initialise bulk_in to -1: bulk_out was set twice instead.
+
+---
+--- a/core/adbd/usb_linux_client.c	2026-12-04 18:24:20.051932907 +0100
++++ b/core/adbd/usb_linux_client.c	2026-12-04 18:24:20.061932906 +0100
+@@ -31,6 +31,9 @@
+ #define   TRACE_TAG  TRACE_USB
+ #include "adb.h"
+ 
++/* Binds the FunctionFS gadget to the USB controller (see init_functionfs). */
++#define USB_FFS_BIND_SCRIPT "/sbin/usb_adb_enable.sh"
++
+ #define MAX_PACKET_SIZE_FS	64
+ #define MAX_PACKET_SIZE_HS	512
+ 
+@@ -302,6 +305,18 @@
+         goto err;
+     }
+ 
++    /* Attach the gadget to the USB controller. A configfs gadget can only be
++       bound once every function in it has its descriptors, and closing ep0
++       (usb_ffs_kick, on every disconnect) unbinds it again, so this has to
++       follow each successful setup. The script writes the controller's name
++       into the gadget's UDC file; the system's adb start script made the
++       gadget, as for the stock adbd, which ran the same script. */
++    if (access(USB_FFS_BIND_SCRIPT, X_OK) == 0) {
++        D("[ running %s ]\n", USB_FFS_BIND_SCRIPT);
++        if (system(USB_FFS_BIND_SCRIPT) != 0)
++            D("[ %s failed ]\n", USB_FFS_BIND_SCRIPT);
++    }
++
+     return;
+ 
+ err:
+@@ -456,7 +471,7 @@
+ 
+     h->control  = -1;
+     h->bulk_out = -1;
+-    h->bulk_out = -1;
++    h->bulk_in  = -1;
+ 
+     adb_cond_init(&h->notify, 0);
+     adb_mutex_init(&h->lock, 0);

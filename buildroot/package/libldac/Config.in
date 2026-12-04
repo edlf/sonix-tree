@@ -1,0 +1,8 @@
+config BR2_PACKAGE_LIBLDAC
+	bool "libldac"
+	help
+	  Sony's LDAC Bluetooth encoder (libldacBT_enc) and its adaptive
+	  bit rate helper (libldacBT_abr), from AOSP, built with the
+	  ldacBT CMake wrapper. For bluez-alsa's LDAC output.
+
+	  https://github.com/EHfive/ldacBT

@@ -1,0 +1,9 @@
+# Applets the stock BusyBox had that Buildroot's default config leaves out,
+# and that something still uses or that cost next to nothing to keep:
+#   pgrep     bt_resume and shairport_off.sh
+#   modinfo, rtcwake, ping6   debugging, as on the stock image
+CONFIG_PGREP=y
+CONFIG_PKILL=y
+CONFIG_MODINFO=y
+CONFIG_RTCWAKE=y
+CONFIG_PING6=y

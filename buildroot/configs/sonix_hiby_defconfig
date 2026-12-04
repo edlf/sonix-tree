@@ -1,0 +1,134 @@
+# The base root filesystem of the Sonix firmware, for the HiBy R1 and R3 Pro
+# II: one config for both, they are the same SoC. Built by ../build_rootfs.sh.
+#
+# It stands in for the rootfs of HiBy's firmware, which was itself Buildroot
+# (2020.02.1, on Ingenic's prebuilt gcc 5.2 / glibc 2.22). The packer then
+# puts the kernel modules, the firmware files, the init scripts and the
+# Sonix Player assets on top, as it does on the stock rootfs.
+
+# --- target: the X1600 is an XBurst core, a plain MIPS32r2 with an FPU.
+# Hard float in FP32 mode, legacy NaN (implied by r2): the ABI of the stock
+# libc, of the player and of the system-libs builds.
+BR2_mipsel=y
+BR2_mips_32r2=y
+# BR2_MIPS_SOFT_FLOAT is not set
+BR2_MIPS_FP32_MODE_32=y
+
+# --- toolchain: built here, from source. glibc, as the stock one. Headers of
+# the 6.6 kernel the firmware runs (kernel-6.6/, 6.6.18).
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+BR2_KERNEL_HEADERS_VERSION=y
+BR2_DEFAULT_KERNEL_VERSION="6.6.18"
+BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_6_6=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+
+# --- system: BusyBox init with mdev, as the stock one.
+BR2_TARGET_GENERIC_HOSTNAME="sonix"
+BR2_TARGET_GENERIC_ISSUE="Sonix"
+BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_MDEV=y
+# inittab, rcS, mdev.conf and bluetooth/main.conf with the stock firmware's
+# settings; and the start scripts it did not run, taken out.
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_SONIX_PATH)/board/hiby/rootfs-overlay"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_SONIX_PATH)/board/hiby/post-build.sh"
+# Our patches to Buildroot's packages, by package name (android-tools: adbd
+# binds the FunctionFS gadget, as the stock one did).
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_SONIX_PATH)/board/hiby/patches"
+# BR2_TARGET_GENERIC_GETTY is not set
+BR2_SYSTEM_DHCP=""
+BR2_ENABLE_LOCALE_PURGE=y
+BR2_ENABLE_LOCALE_WHITELIST="C en_US"
+BR2_STRIP_strip=y
+BR2_OPTIMIZE_2=y
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SONIX_PATH)/board/hiby/busybox.fragment"
+
+# --- audio
+BR2_PACKAGE_ALSA_LIB=y
+BR2_PACKAGE_ALSA_UTILS=y
+BR2_PACKAGE_ALSA_UTILS_ALSACTL=y
+BR2_PACKAGE_ALSA_UTILS_ALSAMIXER=y
+BR2_PACKAGE_ALSA_UTILS_AMIXER=y
+BR2_PACKAGE_ALSA_UTILS_APLAY=y
+
+# --- Bluetooth
+BR2_PACKAGE_BLUEZ5_UTILS=y
+BR2_PACKAGE_BLUEZ5_UTILS_OBEX=y
+BR2_PACKAGE_BLUEZ5_UTILS_CLIENT=y
+BR2_PACKAGE_BLUEZ5_UTILS_MONITOR=y
+BR2_PACKAGE_BLUEZ5_UTILS_TOOLS=y
+BR2_PACKAGE_BLUEZ5_UTILS_DEPRECATED=y
+BR2_PACKAGE_BLUEZ5_UTILS_PLUGINS_AUDIO=y
+BR2_PACKAGE_BLUEZ_ALSA=y
+BR2_PACKAGE_BLUEZ_ALSA_HCITOP=y
+BR2_PACKAGE_BLUEZ_ALSA_RFCOMM=y
+BR2_PACKAGE_LIBOPENAPTX=y
+BR2_PACKAGE_BLUEZ_TOOLS=y
+BR2_PACKAGE_BRCM_PATCHRAM_PLUS=y
+# LDAC for bluez-alsa, sending and receiving: our packages
+# (buildroot/package/libldac, buildroot/package/libldacdec).
+BR2_PACKAGE_LIBLDAC=y
+BR2_PACKAGE_LIBLDACDEC=y
+
+# --- Wi-Fi and networking
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
+BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
+BR2_PACKAGE_WPA_SUPPLICANT_CTRL_IFACE=y
+BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
+BR2_PACKAGE_IPERF3=y
+# The transfer page's server: our package (buildroot/package/sonix-thttpd).
+BR2_PACKAGE_SONIX_THTTPD=y
+# AirPlay: Shairport 1.x with the player's output (package/sonix-shairport),
+# against OpenSSL 3, so the image carries one OpenSSL and not two.
+BR2_PACKAGE_SONIX_SHAIRPORT=y
+# ntpdate: the player sets the clock with /usr/bin/ntpdate (clock.c). Not
+# ntpd: nothing starts it, and the root fs partition has no room to spare.
+BR2_PACKAGE_NTP=y
+BR2_PACKAGE_NTP_NTPDATE=y
+# BR2_PACKAGE_NTP_NTPD is not set
+
+# --- libraries the player's daemons and the stock tools link
+BR2_PACKAGE_DBUS=y
+BR2_PACKAGE_DBUS_GLIB=y
+BR2_PACKAGE_LIBGLIB2=y
+BR2_PACKAGE_OPENSSL=y
+BR2_PACKAGE_LIBOPENSSL=y
+BR2_PACKAGE_EXPAT=y
+BR2_PACKAGE_ZLIB=y
+BR2_PACKAGE_NCURSES=y
+BR2_PACKAGE_READLINE=y
+BR2_PACKAGE_LIBBSD=y
+BR2_PACKAGE_LIBNL=y
+BR2_PACKAGE_LIBFUSE=y
+BR2_PACKAGE_UTIL_LINUX=y
+BR2_PACKAGE_UTIL_LINUX_LIBSMARTCOLS=y
+# rfkill: the Bluetooth and Wi-Fi scripts and the player switch radios with it.
+BR2_PACKAGE_UTIL_LINUX_RFKILL=y
+
+# --- storage
+# No e2fsprogs: nothing on the device makes or checks an ext file system
+# (stock had only busybox's mke2fs and fsck), and it is 2 MB.
+# ntfs-3g: the player's own build (sonix-packer assets), with libntfs-3g
+# linked in; stock had only that one program.
+# BR2_PACKAGE_NTFS_3G is not set
+BR2_PACKAGE_MTD=y
+BR2_PACKAGE_DOSFSTOOLS=y
+BR2_PACKAGE_DOSFSTOOLS_MKFS_FAT=y
+
+# --- adb and the debugging tools the stock image had
+BR2_PACKAGE_ANDROID_TOOLS=y
+BR2_PACKAGE_ANDROID_TOOLS_ADBD=y
+BR2_PACKAGE_STRACE=y
+BR2_PACKAGE_LSOF=y
+BR2_PACKAGE_I2C_TOOLS=y
+BR2_PACKAGE_MEMTESTER=y
+BR2_PACKAGE_TREE=y
+
+# --- Sonix Player (package/sonix-player), from ../sonix-player. Its
+# FreeType, opusfile and wavpack are Buildroot's; Opus as the player's own
+# build had it, the integer decoder.
+BR2_PACKAGE_SONIX_PLAYER=y
+BR2_PACKAGE_OPUS_FIXED_POINT=y
+
+# --- output: a tarball. The packer makes the squashfs, with the rest on top.
+BR2_TARGET_ROOTFS_TAR=y
+# BR2_TARGET_ROOTFS_EXT2 is not set

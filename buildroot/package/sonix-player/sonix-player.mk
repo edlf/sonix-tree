@@ -1,0 +1,72 @@
+################################################################################
+#
+# sonix-player
+#
+################################################################################
+
+# The player's own checkout, the submodule beside this tree: what is there,
+# committed or not, is what gets built. `make sonix-player-rebuild` (or
+# ./build_rootfs.sh sonix-player-rebuild) takes the latest of it.
+SONIX_PLAYER_VERSION = custom
+SONIX_PLAYER_SITE = $(BR2_EXTERNAL_SONIX_PATH)/../sonix-player/sonix-player
+SONIX_PLAYER_SITE_METHOD = local
+SONIX_PLAYER_LICENSE = GPL-3.0
+SONIX_PLAYER_LICENSE_FILES = LICENSE
+SONIX_PLAYER_DEPENDENCIES = host-pkgconf alsa-lib freetype opusfile wavpack sonix-lvgl
+SONIX_PLAYER_INSTALL_IMAGES = YES
+
+# Not copied into the build: what the checkout's own builds leave there (the
+# Rockbox toolchain alone is gigabytes), LVGL (sonix-lvgl's), and the key
+# that seals the streaming keys, read from the checkout instead.
+SONIX_PLAYER_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = \
+	--exclude /rockbox-toolchain --exclude /rockboxdev/build \
+	--exclude /lvgl --exclude /tmp \
+	--exclude /build_host --exclude /build_target --exclude /build_gen \
+	--exclude /freetype-* --exclude /freetype-target --exclude /audio-target \
+	--exclude /libogg-* --exclude /opus-* --exclude /opusfile-* --exclude /wavpack-* \
+	--exclude /sonix_player --exclude /sonix_player_debug --exclude /sonix_player_host \
+	--exclude /sonix_launch --exclude /sonix_logo --exclude /compile_commands.json \
+	--exclude /streaming-keys.key
+
+# The licence is the repository's, a level above what is copied.
+define SONIX_PLAYER_COPY_LICENSE
+	cp $(SONIX_PLAYER_SITE)/../LICENSE $(@D)/LICENSE
+endef
+SONIX_PLAYER_POST_RSYNC_HOOKS += SONIX_PLAYER_COPY_LICENSE
+
+# LVGL where the sources look for it (#include "lvgl/lvgl.h", from -I.), and
+# where the Makefile would otherwise clone it.
+define SONIX_PLAYER_LINK_LVGL
+	ln -sfn $(SONIX_LVGL_DIR) $(@D)/lvgl
+endef
+SONIX_PLAYER_POST_RSYNC_HOOKS += SONIX_PLAYER_LINK_LVGL
+
+# WavPack 4.0 and earlier files too, as the player's own static build had it.
+WAVPACK_CONF_OPTS += --enable-legacy
+
+SONIX_PLAYER_MAKE_OPTS = \
+	SYSTEM_LIBS=1 \
+	CROSS_CC="$(TARGET_CC)" \
+	CROSS_CXX="$(TARGET_CXX)" \
+	CROSS_STRIP="$(TARGET_CROSS)strip" \
+	CROSS_READELF="$(TARGET_CROSS)readelf" \
+	PKG_CONFIG_TARGET="$(PKG_CONFIG_HOST_BINARY)" \
+	STREAMKEYS_KEY="$(SONIX_PLAYER_SITE)/streaming-keys.key"
+
+define SONIX_PLAYER_BUILD_CMDS
+	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) $(SONIX_PLAYER_MAKE_OPTS) \
+		sonix_player sonix_launch sonix_logo
+endef
+
+define SONIX_PLAYER_INSTALL_TARGET_CMDS
+	$(INSTALL) -D -m 0755 $(@D)/sonix_player $(TARGET_DIR)/usr/bin/sonix_player
+	$(INSTALL) -D -m 0755 $(@D)/sonix_launch $(TARGET_DIR)/usr/bin/sonix_launch
+	$(INSTALL) -D -m 0755 $(@D)/sonix_logo $(TARGET_DIR)/usr/bin/sonix_logo
+endef
+
+# The unstripped player, for addr2line and gdb on a crash log.
+define SONIX_PLAYER_INSTALL_IMAGES_CMDS
+	$(INSTALL) -D -m 0644 $(@D)/sonix_player_debug $(BINARIES_DIR)/sonix_player_debug
+endef
+
+$(eval $(generic-package))

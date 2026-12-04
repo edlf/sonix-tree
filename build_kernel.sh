@@ -2,12 +2,10 @@
 # Builds the 6.6 kernel of the HiBy players, and the module_driver/ folder
 # that goes with it, into output/<model>/kernel-6.6/:
 #
-#   ./build_images_66.sh                 both players: r1 and r3proii
-#   ./build_images_66.sh r1              only the ones named
-#   ./build_images_66.sh --jobs 8 ...    parallel jobs (default: CPUs)
-#   ./build_images_66.sh --with-uboot    U-Boot too, through
-#                                        ./build_images.sh --uboot-only (the
-#                                        same U-Boot starts either kernel)
+#   ./build_kernel.sh                    both players: r1 and r3proii
+#   ./build_kernel.sh r1                 only the ones named
+#   ./build_kernel.sh --jobs 8 ...       parallel jobs (default: CPUs)
+#   ./build_kernel.sh --with-uboot       U-Boot too, through ./build_uboot.sh
 #
 # output/<model>/kernel-6.6/
 #   xImage                     the kernel (a uImage, for the kernel or kernel2
@@ -20,14 +18,12 @@
 #                              its scripts (kernel-6.6/module_drivers/
 #                              userspace/<model>/module_driver/) and its
 #                              modules. It replaces the stock folder whole:
-#                              the 4.4 modules there cannot load on 6.6
+#                              the stock (4.4) modules cannot load on 6.6
 #   build-kernel.log           the build log
 #
 # The kernel is built from kernel-6.6/ with hiby_<model>_defconfig, out of
-# tree in build/kernel66-<model>, so the source stays clean. Nothing in
-# output/<model>/ outside kernel-6.6/ is touched: the 4.4 kernel there, which
-# pack_firmware.sh packs, stays as it is. Packing a firmware with this kernel
-# is not done here.
+# tree in build/kernel66-<model>, so the source stays clean. Packing a
+# firmware with this kernel is pack_firmware.sh's.
 #
 # Toolchain: the mips-linux-gnu-gcc on the PATH (Ubuntu's gcc-mips-linux-gnu,
 # GCC 12, is what the 6.6 kernel is built with), or the bin/ folder in
@@ -160,6 +156,6 @@ for model in "${MODELS[@]}"; do
 	build_kernel "$model"
 done
 if [ "$WITH_UBOOT" = 1 ]; then
-	"$HERE/build_images.sh" --uboot-only --jobs "$JOBS" "${MODELS[@]}"
+	"$HERE/build_uboot.sh" --jobs "$JOBS" "${MODELS[@]}"
 fi
 echo "done: $(for m in "${MODELS[@]}"; do printf 'output/%s/kernel-6.6 ' "$m"; done)"
