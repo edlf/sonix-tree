@@ -5,6 +5,8 @@
 #   ./build_images.sh r1                 only the ones named
 #   ./build_images.sh --kernel-only r1   (or --uboot-only)
 #   ./build_images.sh --jobs 8 ...       parallel jobs (default: CPUs)
+#   ./build_images.sh --system-gcc ...   the kernel with the mips-linux-gnu-gcc
+#                                        on the PATH instead of the SDK's
 #
 # output/<model>/
 #   xImage                     the kernel (a uImage, for the kernel partition)
@@ -38,6 +40,13 @@
 #
 # Toolchains (the bin/ folder, override with the variables):
 #   KERNEL_TOOLCHAIN  the Ingenic SDK's prebuilts/toolchains/mips-gcc720-glibc229
+#                     (GCC 7.2), or "system" for the mips-linux-gnu-gcc on the
+#                     PATH, which is what --system-gcc sets. Ubuntu's
+#                     gcc-mips-linux-gnu (GCC 12) builds it; a kernel built so
+#                     has not been run on a player yet. Each toolchain has its
+#                     own build folder, build/kernel-<model> for the SDK's and
+#                     build/kernel-<model>-system for the other, as kbuild
+#                     would not see the compiler change and would mix objects
 #   UBOOT_TOOLCHAIN   optional: a folder with mips-linux-gnu-gcc to use; by
 #                     default the one on the PATH (Ubuntu's gcc-mips-linux-gnu,
 #                     gcc 10, is what the port is built and tested with)
@@ -61,6 +70,7 @@ while [ $# -gt 0 ]; do
 	--jobs) JOBS=$2; shift ;;
 	--kernel-only) DO_UBOOT=0 ;;
 	--uboot-only) DO_KERNEL=0 ;;
+	--system-gcc) KERNEL_TOOLCHAIN=system ;;
 	-h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 	r1|r3proii) MODELS+=("$1") ;;
 	*) echo "unknown argument: $1 (models: ${ALL_MODELS[*]})" >&2; exit 2 ;;
@@ -82,7 +92,19 @@ logged() {
 
 # --- checks -------------------------------------------------------------------
 if [ "$DO_KERNEL" = 1 ]; then
-	[ -x "$KERNEL_TOOLCHAIN/mips-linux-gnu-gcc" ] || die "no mips-linux-gnu-gcc in KERNEL_TOOLCHAIN=$KERNEL_TOOLCHAIN"
+	if [ "$KERNEL_TOOLCHAIN" = system ]; then
+		KERNEL_GCC=$(command -v mips-linux-gnu-gcc) ||
+			die "no mips-linux-gnu-gcc on the PATH (apt install gcc-mips-linux-gnu)"
+		# the SDK's, put on the PATH by hand, would build into the wrong folder
+		case "$("$KERNEL_GCC" --version | head -1)" in
+		*Ingenic*) die "the mips-linux-gnu-gcc on the PATH ($KERNEL_GCC) is the Ingenic SDK's: drop --system-gcc, or take it off the PATH" ;;
+		esac
+		KERNEL_TOOLCHAIN=$(dirname "$KERNEL_GCC")
+		KERNEL_BUILD_SUFFIX=-system
+	else
+		[ -x "$KERNEL_TOOLCHAIN/mips-linux-gnu-gcc" ] || die "no mips-linux-gnu-gcc in KERNEL_TOOLCHAIN=$KERNEL_TOOLCHAIN"
+		KERNEL_BUILD_SUFFIX=
+	fi
 	[ -f "$KSRC/Makefile" ] || die "no kernel in $KSRC (git submodule update --init?)"
 	[ "$(cat "$KSRC/.scmversion" 2>/dev/null)" = "+" ] ||
 		die "$KSRC/.scmversion must hold '+' (the vermagic 4.4.94+ the HiBy modules need)"
@@ -101,10 +123,10 @@ fi
 
 # --- kernel -------------------------------------------------------------------
 build_kernel() {
-	local model=$1 out=$OUTPUT/$1 obj=$BUILD/kernel-$1
+	local model=$1 out=$OUTPUT/$1 obj=$BUILD/kernel-$1$KERNEL_BUILD_SUFFIX
 	local log=$out/build-kernel.log
 	local mk=(make -C "$KSRC" O="$obj" ARCH=mips CROSS_COMPILE=mips-linux-gnu- "HOSTCC=gcc -fcommon")
-	echo "[$model] kernel"
+	echo "[$model] kernel, $("$KERNEL_TOOLCHAIN/mips-linux-gnu-gcc" --version | head -1)"
 	[ -f "$KSRC/arch/mips/configs/hiby_${model}_defconfig" ] || die "no hiby_${model}_defconfig in the kernel"
 	mkdir -p "$obj" "$out"
 	: >"$log"
