@@ -16,3 +16,6 @@
 [submodule "uboot"]
 	path = uboot
 	url = https://github.com/edlf/hiby-u-boot.git
+[submodule "kernel-6.6"]
+	path = kernel-6.6
+	url = https://github.com/edlf/sonix-kernel-6.6.git
