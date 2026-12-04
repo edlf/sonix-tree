@@ -17,7 +17,8 @@
 #
 #   <model>_original.upt   the stock firmware, original_firmware/<model>(*).upt
 #   sonix_player,          from sonix-player/sonix-player (make target)
-#   sonix_launch
+#   sonix_launch,
+#   sonix_logo
 #   kernel/xImage-<DIR>    output/<model>/xImage
 #   kernel/modules.builtin-<DIR>
 #                          output/<model>/modules.builtin: what the packer
@@ -52,7 +53,7 @@ while [ $# -gt 0 ]; do
 done
 
 [ -f "$PACKER_SRC/sonix_firmware_packer.sh" ] || die "no packer in $PACKER_SRC"
-for f in sonix_player sonix_launch; do
+for f in sonix_player sonix_launch sonix_logo; do
 	[ -f "$PLAYER_DIR/$f" ] || die "no $PLAYER_DIR/$f: run 'make target' in sonix-player/sonix-player"
 done
 command -v rsync >/dev/null || die "rsync is needed"
@@ -62,7 +63,7 @@ mkdir -p "$STAGE"
 # the packer's own folder, minus anything a previous run left behind
 rsync -a --delete --exclude=temp/ --exclude=squashfs-root/ --exclude='*.upt' \
 	--exclude=rootfs_original.squashfs "$PACKER_SRC/" "$STAGE/"
-cp "$PLAYER_DIR/sonix_player" "$PLAYER_DIR/sonix_launch" "$STAGE/"
+cp "$PLAYER_DIR/sonix_player" "$PLAYER_DIR/sonix_launch" "$PLAYER_DIR/sonix_logo" "$STAGE/"
 # stock firmware and results of an earlier run
 find "$STAGE" -maxdepth 1 -name '*.upt' -delete
 
