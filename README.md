@@ -64,6 +64,24 @@ not finish), the player starts the recovery after flashing; `--erase-ota`
 makes the next boot the system (it also clears the boot logo choice). Both
 scripts take `r3proii` too, and `--no-reboot` to stay in fastboot.
 
+## Release zips
+
+One zip per player with everything fastboot writes, the system and the
+recovery, and the scripts that flash it (Linux/macOS and Windows):
+
+```
+./package_release.sh           # output/release/sonix-<model>-<version>.zip, r1 and r3proii
+```
+
+Each holds `kernel-system.xImage`, `rootfs-system.squashfs`,
+`kernel2-recovery.xImage`, `rootfs2-recovery.squashfs`, `flash.sh`,
+`flash.bat` and a `README.txt`. Run `pack_firmware.sh` and
+`build_recovery.sh` first. The flash scripts take `system` or `recovery` to
+flash only that pair, and check fastboot's `product` (`hiby_r1`,
+`hiby_r3proii`) before writing, so a zip cannot go to the other player.
+
+## Zee's Recovery on the player
+
 On the player the app is `/usr/bin/zees_recovery`, its data is in
 `/usr/share/zees-recovery/`, and it logs to `/tmp/zees_recovery.log`.
 Volume up at power-on boots into it.
