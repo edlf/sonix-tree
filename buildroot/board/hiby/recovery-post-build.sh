@@ -5,8 +5,8 @@
 set -e
 TARGET_DIR="$1"
 
-# No log daemons: the app logs to /tmp/zees_recovery.log.
-rm -f "$TARGET_DIR/etc/init.d/S01syslogd" "$TARGET_DIR/etc/init.d/S02klogd"
+# No log daemons (the app logs to /tmp/zees_recovery.log), no crond.
+rm -f "$TARGET_DIR/etc/init.d/S01syslogd" "$TARGET_DIR/etc/init.d/S02klogd" "$TARGET_DIR/etc/init.d/S50crond"
 
 # The root is a read-only squashfs: the mount points have to be there.
 # /usr/data is userdata's (S21userdata), and /data links to it, as on the

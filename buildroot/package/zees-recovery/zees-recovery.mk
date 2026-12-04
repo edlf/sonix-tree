@@ -16,13 +16,13 @@ ZEES_RECOVERY_INSTALL_IMAGES = YES
 
 # What the checkout's own (simulator) builds leave there.
 ZEES_RECOVERY_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = \
-	--exclude /build --exclude /deps --exclude /sim
+	--exclude /build --exclude /deps --exclude /sim --exclude /lvgl
 
-# LVGL where the sources look for it (#include "lvgl/lvgl.h", from
-# -I$(LVGL_DIR)/..).
+# LVGL where the sources look for it (#include "lvgl/lvgl.h", from -I.):
+# a link at the top. Not in deps/: -Ideps/lvgl/.. would resolve through the
+# link, to the folder above sonix-lvgl's.
 define ZEES_RECOVERY_LINK_LVGL
-	mkdir -p $(@D)/deps
-	ln -sfn $(SONIX_LVGL_DIR) $(@D)/deps/lvgl
+	ln -sfn $(SONIX_LVGL_DIR) $(@D)/lvgl
 endef
 ZEES_RECOVERY_POST_RSYNC_HOOKS += ZEES_RECOVERY_LINK_LVGL
 
@@ -36,7 +36,7 @@ ZEES_RECOVERY_MAKE_OPTS = \
 	CROSS_CC="$(TARGET_CC)" \
 	CROSS_STRIP="$(TARGET_CROSS)strip" \
 	PKG_CONFIG_TARGET="$(PKG_CONFIG_HOST_BINARY)" \
-	LVGL_DIR=$(@D)/deps/lvgl \
+	LVGL_DIR=$(@D)/lvgl \
 	VERSION="$(ZEES_RECOVERY_GIT_VERSION)"
 
 define ZEES_RECOVERY_BUILD_CMDS
