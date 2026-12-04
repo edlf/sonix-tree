@@ -1,0 +1,14 @@
+config BR2_PACKAGE_ZEES_RECOVERY
+	bool "zees-recovery"
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	select BR2_PACKAGE_FREETYPE
+	select BR2_PACKAGE_SONIX_LVGL
+	select BR2_PACKAGE_MTD # flash_erase, nandwrite, nanddump, ubi*
+	help
+	  Zee's Recovery, the recovery app of the HiBy R1 and R3 Pro II,
+	  from the recovery submodule beside this tree. It is built once
+	  per player (it is not the same program for both): the two
+	  binaries go to images/, zees_recovery-r1 and
+	  zees_recovery-r3proii, and pack_recovery.sh puts the one for
+	  the player it packs into /usr/bin/zees_recovery. Its font goes
+	  to /usr/share/zees-recovery/.

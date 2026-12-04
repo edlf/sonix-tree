@@ -11,6 +11,15 @@
 # output/rootfs/rootfs.tar            the result, with Sonix Player in it
 # output/rootfs/sonix_player_debug    the player, unstripped
 #
+#   ./build_rootfs.sh --recovery [...]   the recovery's root fs instead
+#                                     (sonix_recovery_defconfig, built in
+#                                     build/buildroot-recovery-out with the
+#                                     toolchain of the build above, made
+#                                     first if it is not there):
+# output/recovery-rootfs/rootfs.tar   Zee's Recovery's root fs, without the app
+# output/recovery-rootfs/zees_recovery-<model>[.debug]
+#                                     the app, one per player
+#
 # Buildroot itself is a release tarball (BR_VERSION below), checked against
 # the SHA-256 published with it and unpacked into build/. The configuration
 # and anything of ours is in buildroot/ (a BR2_EXTERNAL tree):
@@ -35,11 +44,21 @@ OUT=$BUILD/buildroot-out
 EXTERNAL=$HERE/buildroot
 DEFCONFIG=sonix_hiby_defconfig
 RESULT=$HERE/output/rootfs
+RECOVERY=0
 
 die() { echo "error: $*" >&2; exit 1; }
 
 case "${1:-}" in
 -h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+--recovery)
+	shift
+	# The recovery's config uses the firmware build's toolchain.
+	[ -x "$OUT/host/bin/mipsel-buildroot-linux-gnu-gcc" ] || "$0" toolchain
+	DEFCONFIG=sonix_recovery_defconfig
+	OUT=$BUILD/buildroot-recovery-out
+	RESULT=$HERE/output/recovery-rootfs
+	RECOVERY=1
+	;;
 esac
 
 mkdir -p "$DL" "$OUT" "$RESULT"
@@ -69,6 +88,11 @@ fi
 
 br
 cp -f "$OUT/images/rootfs.tar" "$RESULT/rootfs.tar"
+if [ $RECOVERY = 1 ]; then
+	cp -f "$OUT"/images/zees_recovery-* "$RESULT/"
+	echo "-> output/recovery-rootfs/rootfs.tar ($(stat -c %s "$RESULT/rootfs.tar") bytes), zees_recovery-*"
+	exit 0
+fi
 # the unstripped player, for addr2line and gdb (package/sonix-player)
 [ ! -f "$OUT/images/sonix_player_debug" ] || cp -f "$OUT/images/sonix_player_debug" "$RESULT/"
 echo "-> output/rootfs/rootfs.tar ($(stat -c %s "$RESULT/rootfs.tar") bytes)"

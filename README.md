@@ -11,19 +11,17 @@ Zee's bootloader for USB fastboot. Source and details:
 Build it for a player (R1 by default):
 
 ```
-./build_recovery.sh --stock-kernel
+./build_recovery.sh
 ```
 
-This writes `output/<model>/rootfs2-recovery.squashfs`, for HiBy's own
-kernel2. Without `--stock-kernel` the recovery runs the 4.4 Sonix kernel
-and also writes `output/<model>/kernel2-recovery.xImage`, but that kernel's
-source is no longer in this tree: it only works with an `xImage`,
-`modules/` and `modules.builtin` left in `output/<model>/` by an earlier
-build. Flash the result from the fastboot of Zee's bootloader (hold
-Play/Pause at power-on):
+This writes `output/<model>/kernel2-recovery.xImage` (the 6.6 kernel) and
+`output/<model>/rootfs2-recovery.squashfs` (a Buildroot root fs of its own,
+`buildroot/configs/sonix_recovery_defconfig`). Nothing comes from HiBy's
+firmware. Flash both from the fastboot of Zee's bootloader (hold Play/Pause
+at power-on):
 
 ```
-./flash_recovery.sh            # r1; flashes rootfs2 (and kernel2 if built), then starts the recovery
+./flash_recovery.sh            # r1; flashes kernel2 and rootfs2, then starts the recovery
 ```
 
 ## Sonix firmware

@@ -1,0 +1,44 @@
+#!/bin/sh
+#
+# Mounts the player's userdata partition (UBI, volume 0) on /usr/data, as the
+# main system does; /data links to it. Unlike the main system's script, it
+# never erases the partition when the mount fails: the recovery only reads
+# it, and erases it only when asked (recovery_all.sh).
+
+MNT=/usr/data
+
+start() {
+	num=$(sed -n 's/^mtd\([0-9]*\):.*"userdata"$/\1/p' /proc/mtd)
+	if [ -z "$num" ]; then
+		echo "userdata: no such partition in /proc/mtd"
+		return 1
+	fi
+	# already attached (by the kernel or an earlier run)?
+	ubi=
+	for d in /sys/class/ubi/ubi[0-9]*; do
+		[ -f "$d/mtd_num" ] && [ "$(cat "$d/mtd_num")" = "$num" ] && ubi=${d##*/}
+	done
+	if [ -z "$ubi" ]; then
+		ubiattach -m "$num" >/dev/null || { echo "userdata: mtd$num cannot be attached"; return 1; }
+		for d in /sys/class/ubi/ubi[0-9]*; do
+			[ -f "$d/mtd_num" ] && [ "$(cat "$d/mtd_num")" = "$num" ] && ubi=${d##*/}
+		done
+	fi
+	for i in $(seq 50); do
+		[ -e "/dev/${ubi}_0" ] && break
+		sleep 0.1
+	done
+	mkdir -p "$MNT"
+	if mount -o sync -t ubifs "/dev/${ubi}_0" "$MNT"; then
+		echo "userdata: mtd$num on $MNT"
+	else
+		echo "userdata: mtd$num cannot be mounted; left as it is"
+		return 1
+	fi
+}
+
+case "$1" in
+start) start ;;
+stop) umount "$MNT" 2>/dev/null ;;
+*) echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac

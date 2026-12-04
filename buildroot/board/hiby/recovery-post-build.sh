@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs on the finished target tree of the recovery's root fs
+# (sonix_recovery_defconfig) before the tarball is made. $1: the target
+# directory.
+set -e
+TARGET_DIR="$1"
+
+# No log daemons: the app logs to /tmp/zees_recovery.log.
+rm -f "$TARGET_DIR/etc/init.d/S01syslogd" "$TARGET_DIR/etc/init.d/S02klogd"
+
+# The root is a read-only squashfs: the mount points have to be there.
+# /usr/data is userdata's (S21userdata), and /data links to it, as on the
+# main system.
+mkdir -p "$TARGET_DIR/usr/data"
+ln -sfn usr/data "$TARGET_DIR/data"
+
+chmod 0755 "$TARGET_DIR"/etc/init.d/S21userdata "$TARGET_DIR"/etc/init.d/S90zees_recovery \
+	"$TARGET_DIR"/etc/init.d/T90adb "$TARGET_DIR"/etc/init.d/adb/S440adb \
+	"$TARGET_DIR"/sbin/usb_adb_enable.sh "$TARGET_DIR"/usr/bin/recovery_all.sh \
+	"$TARGET_DIR"/usr/bin/usb_dev_mass_storage.sh

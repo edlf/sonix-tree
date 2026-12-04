@@ -1,0 +1,20 @@
+#!/bin/sh
+#
+# Starts Zee's Recovery, and again if it ever exits, so the screen is never
+# left frozen.
+
+case "$1" in
+start)
+	(
+		while true; do
+			/usr/bin/zees_recovery
+			echo "zees_recovery exited ($?), restarting" >/dev/console
+			sleep 1
+		done
+	) &
+	;;
+stop) ;;
+*) echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac
+
+exit 0

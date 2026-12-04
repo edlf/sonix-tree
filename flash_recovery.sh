@@ -9,10 +9,8 @@
 #   output/<model>/kernel2-recovery.xImage   -> kernel2
 #   output/<model>/rootfs2-recovery.squashfs -> rootfs2
 #
-# The root fs carries that kernel's modules: the two are flashed together.
-# A recovery packed for HiBy's kernel (build_recovery.sh --stock-kernel) has
-# no kernel2-recovery.xImage; then only rootfs2 is flashed and the stock
-# kernel2 stays. The player has to be in the fastboot of Zee's bootloader
+# Always both: the root fs is made for that kernel (6.6), not HiBy's. The
+# player has to be in the fastboot of Zee's bootloader
 # (hold Play/Pause at power-on, or "Reboot to fastboot" in the recovery).
 set -euo pipefail
 
@@ -35,16 +33,14 @@ done
 KERNEL=$HERE/output/$MODEL/kernel2-recovery.xImage
 ROOTFS=$HERE/output/$MODEL/rootfs2-recovery.squashfs
 command -v fastboot >/dev/null || die "fastboot is needed (android-tools / platform-tools)"
-[ -f "$ROOTFS" ] || die "no ${ROOTFS#"$HERE"/}: run ./build_recovery.sh $MODEL"
+for f in "$KERNEL" "$ROOTFS"; do
+	[ -f "$f" ] || die "no ${f#"$HERE"/}: run ./build_recovery.sh $MODEL"
+done
 [ -n "$(fastboot devices)" ] ||
 	die "no player in fastboot: hold Play/Pause at power-on (Zee's bootloader), then run this again"
 
 echo "=== flashing the $MODEL recovery"
-if [ -f "$KERNEL" ]; then
-	fastboot flash kernel2 "$KERNEL"
-else
-	echo "no ${KERNEL#"$HERE"/} (a --stock-kernel recovery): only rootfs2, HiBy's kernel2 stays"
-fi
+fastboot flash kernel2 "$KERNEL"
 fastboot flash rootfs2 "$ROOTFS"
 if [ $REBOOT = 1 ]; then
 	fastboot reboot recovery

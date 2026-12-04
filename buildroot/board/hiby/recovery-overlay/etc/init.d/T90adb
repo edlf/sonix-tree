@@ -1,0 +1,6 @@
+#!/bin/sh
+#
+# adb, on request (not at boot: the name does not start with S). Zee's
+# Recovery runs "T90adb start".
+
+exec /etc/init.d/adb/S440adb "$@"
