@@ -4,6 +4,7 @@ config BR2_PACKAGE_ZEES_RECOVERY
 	select BR2_PACKAGE_FREETYPE
 	select BR2_PACKAGE_SONIX_LVGL
 	select BR2_PACKAGE_MTD # flash_erase, nandwrite, nanddump, ubi*
+	select BR2_PACKAGE_ZSTD # libzstd: reading zstd system images
 	help
 	  Zee's Recovery, the recovery app of the HiBy R1 and R3 Pro II,
 	  from the recovery submodule beside this tree. It is built once

@@ -11,7 +11,7 @@ ZEES_RECOVERY_SITE = $(BR2_EXTERNAL_SONIX_PATH)/../recovery
 ZEES_RECOVERY_SITE_METHOD = local
 ZEES_RECOVERY_LICENSE = GPL-2.0
 ZEES_RECOVERY_LICENSE_FILES = LICENSE.md
-ZEES_RECOVERY_DEPENDENCIES = host-pkgconf freetype sonix-lvgl
+ZEES_RECOVERY_DEPENDENCIES = host-pkgconf freetype sonix-lvgl zstd
 ZEES_RECOVERY_INSTALL_IMAGES = YES
 
 # What the checkout's own (simulator) builds leave there.

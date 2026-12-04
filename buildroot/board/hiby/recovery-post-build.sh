@@ -24,3 +24,9 @@ chmod 0755 "$TARGET_DIR"/etc/init.d/S21userdata "$TARGET_DIR"/etc/init.d/S90zees
 rm -f "$TARGET_DIR"/usr/sbin/mkfs.exfat "$TARGET_DIR"/usr/sbin/tune.exfat \
 	"$TARGET_DIR"/usr/sbin/exfatlabel "$TARGET_DIR"/usr/sbin/dump.exfat \
 	"$TARGET_DIR"/usr/sbin/exfat2img
+
+# zstd is here for libzstd alone (the app reads zstd system images); the
+# command-line tools are not used.
+rm -f "$TARGET_DIR"/usr/bin/zstd "$TARGET_DIR"/usr/bin/unzstd \
+	"$TARGET_DIR"/usr/bin/zstdcat "$TARGET_DIR"/usr/bin/zstdmt \
+	"$TARGET_DIR"/usr/bin/zstdgrep "$TARGET_DIR"/usr/bin/zstdless
