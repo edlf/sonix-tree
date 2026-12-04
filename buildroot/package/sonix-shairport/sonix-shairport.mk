@@ -12,8 +12,8 @@ SONIX_SHAIRPORT_LICENSE_FILES = LICENSES
 SONIX_SHAIRPORT_DEPENDENCIES = openssl
 
 # The player's output for it, and the patch that adds it: in the player's
-# tree, beside the build for the stock root fs (tools/system-libs/build.sh).
-SONIX_SHAIRPORT_OT = $(BR2_EXTERNAL_SONIX_PATH)/../sonix-player/sonix-player/tools/system-libs/shairport
+# tree (tools/system-programs/shairport).
+SONIX_SHAIRPORT_OT = $(BR2_EXTERNAL_SONIX_PATH)/../sonix-player/sonix-player/tools/system-programs/shairport
 
 define SONIX_SHAIRPORT_APPLY_OT
 	$(APPLY_PATCHES) $(@D) $(SONIX_SHAIRPORT_OT) sonix-ot.patch

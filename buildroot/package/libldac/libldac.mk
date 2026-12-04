@@ -17,3 +17,12 @@ LIBLDAC_INSTALL_STAGING = YES
 LIBLDAC_CONF_OPTS = -DLDAC_SOFT_FLOAT=OFF -DINSTALL_LIBDIR=/usr/lib
 
 $(eval $(cmake-package))
+
+# bluez-alsa with LDAC: Buildroot's package has no option for it. Sending
+# (libldac) and, with libldacdec, receiving. Its dependencies are fixed when
+# bluez-alsa.mk is read, before this file, so the order is added to its
+# configure step here.
+ifeq ($(BR2_PACKAGE_BLUEZ_ALSA)$(BR2_PACKAGE_LIBLDAC),yy)
+BLUEZ_ALSA_CONF_OPTS += --enable-ldac
+$(BLUEZ_ALSA_TARGET_CONFIGURE): | libldac $(if $(BR2_PACKAGE_LIBLDACDEC),libldacdec)
+endif

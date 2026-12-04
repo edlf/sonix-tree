@@ -15,15 +15,12 @@ SONIX_PLAYER_LICENSE_FILES = LICENSE
 SONIX_PLAYER_DEPENDENCIES = host-pkgconf alsa-lib freetype opusfile wavpack sonix-lvgl
 SONIX_PLAYER_INSTALL_IMAGES = YES
 
-# Not copied into the build: what the checkout's own builds leave there (the
-# Rockbox toolchain alone is gigabytes), LVGL (sonix-lvgl's), and the key
-# that seals the streaming keys, read from the checkout instead.
+# Not copied into the build: what the checkout's host build leaves there,
+# LVGL (sonix-lvgl's), and the key that seals the streaming keys, read from
+# the checkout instead.
 SONIX_PLAYER_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = \
-	--exclude /rockbox-toolchain --exclude /rockboxdev/build \
 	--exclude /lvgl --exclude /tmp \
 	--exclude /build_host --exclude /build_target --exclude /build_gen \
-	--exclude /freetype-* --exclude /freetype-target --exclude /audio-target \
-	--exclude /libogg-* --exclude /opus-* --exclude /opusfile-* --exclude /wavpack-* \
 	--exclude /sonix_player --exclude /sonix_player_debug --exclude /sonix_player_host \
 	--exclude /sonix_launch --exclude /sonix_logo --exclude /compile_commands.json \
 	--exclude /streaming-keys.key
@@ -45,11 +42,9 @@ SONIX_PLAYER_POST_RSYNC_HOOKS += SONIX_PLAYER_LINK_LVGL
 WAVPACK_CONF_OPTS += --enable-legacy
 
 SONIX_PLAYER_MAKE_OPTS = \
-	SYSTEM_LIBS=1 \
 	CROSS_CC="$(TARGET_CC)" \
 	CROSS_CXX="$(TARGET_CXX)" \
 	CROSS_STRIP="$(TARGET_CROSS)strip" \
-	CROSS_READELF="$(TARGET_CROSS)readelf" \
 	PKG_CONFIG_TARGET="$(PKG_CONFIG_HOST_BINARY)" \
 	STREAMKEYS_KEY="$(SONIX_PLAYER_SITE)/streaming-keys.key"
 

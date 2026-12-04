@@ -38,6 +38,7 @@ endef
 define LIBLDACDEC_INSTALL_STAGING_CMDS
 	$(call LIBLDACDEC_INSTALL_LIB,$(STAGING_DIR))
 	$(INSTALL) -D -m 0644 $(@D)/libldacBT_dec.h $(STAGING_DIR)/usr/include/ldac/libldacBT_dec.h
+	$(INSTALL) -D -m 0644 $(LIBLDACDEC_PKGDIR)/ldacBT-dec.pc $(STAGING_DIR)/usr/lib/pkgconfig/ldacBT-dec.pc
 endef
 
 define LIBLDACDEC_INSTALL_TARGET_CMDS

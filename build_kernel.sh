@@ -15,13 +15,13 @@
 #                              configuration builds (modules.order)
 #   modules.builtin            names of the drivers built into the kernel
 #   module_driver/             the root fs's /module_driver for this kernel:
-#                              its scripts (kernel-6.6/module_drivers/
+#                              its scripts (kernel/module_drivers/
 #                              userspace/<model>/module_driver/) and its
 #                              modules. It replaces the stock folder whole:
 #                              the stock (4.4) modules cannot load on 6.6
 #   build-kernel.log           the build log
 #
-# The kernel is built from kernel-6.6/ with hiby_<model>_defconfig, out of
+# The kernel is built from kernel/ with hiby_<model>_defconfig, out of
 # tree in build/kernel66-<model>, so the source stays clean. Packing a
 # firmware with this kernel is pack_firmware.sh's.
 #
@@ -32,7 +32,7 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-KSRC=$HERE/kernel-6.6
+KSRC=$HERE/kernel
 BUILD=$HERE/build
 OUTPUT=$HERE/output
 KERNEL66_TOOLCHAIN=${KERNEL66_TOOLCHAIN:-}
@@ -96,7 +96,7 @@ build_kernel() {
 	local mk=(make -C "$KSRC" O="$obj" ARCH=mips CROSS_COMPILE=mips-linux-gnu-)
 	local userspace=$KSRC/module_drivers/userspace/$model/module_driver
 	echo "[$model] kernel 6.6, $("$GCC" --version | head -1)"
-	[ -f "$KSRC/arch/mips/configs/hiby_${model}_defconfig" ] || die "no hiby_${model}_defconfig in kernel-6.6"
+	[ -f "$KSRC/arch/mips/configs/hiby_${model}_defconfig" ] || die "no hiby_${model}_defconfig in kernel/"
 	[ -f "$userspace/driver_default_init_script.sh" ] ||
 		die "no $userspace/driver_default_init_script.sh"
 	mkdir -p "$obj" "$out"

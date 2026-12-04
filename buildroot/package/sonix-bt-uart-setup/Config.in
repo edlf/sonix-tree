@@ -1,0 +1,8 @@
+config BR2_PACKAGE_SONIX_BT_UART_SETUP
+	bool "sonix-bt-uart-setup"
+	help
+	  bt_uart_setup, which sets the AIC8800's Bluetooth UART up
+	  before hciattach on an R1, in place of AIC's closed bt_test.
+	  Run by Sonix Player as `bt_uart_setup -s uart <baud> <tty>`.
+	  The source is in the player's tree
+	  (sonix-player/tools/system-programs/bt_uart_setup).

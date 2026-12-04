@@ -1,0 +1,16 @@
+config BR2_PACKAGE_SONIX_DMRD
+	bool "sonix-dmrd"
+	depends on BR2_TOOLCHAIN_HAS_THREADS # libupnp
+	select BR2_PACKAGE_LIBUPNP
+	help
+	  dmrd, the DLNA renderer: gmrender-resurrect 0.3.1 with an
+	  output that hands the stream to Sonix Player instead of
+	  GStreamer, and the few GLib calls it makes provided by a
+	  small shim, so it links against libupnp and the C library
+	  only. The output, the shim and the patch live in the player's
+	  tree (sonix-player/tools/system-programs/gmrender).
+
+	  Started by the player as `dmrd -f <name>`; writes
+	  /data/dlna_result.txt once up, as HiBy's dmrd did.
+
+	  https://github.com/hzeller/gmrender-resurrect

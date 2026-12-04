@@ -8,18 +8,13 @@
 #   ./pack_firmware.sh r1               only the ones named
 #   ./pack_firmware.sh --strip-debug-tools
 #                                       passed on to the packer
-#   ./pack_firmware.sh --stock-rootfs
-#                                       on the stock root fs, not the one
-#                                       build_rootfs.sh built
 #
 # The root fs is output/rootfs/rootfs.tar, from ./build_rootfs.sh (Buildroot):
 # the packer takes the stock firmware's own files onto it (its step 1b).
-# Without that file, or with --stock-rootfs, the stock root fs is used.
 #
 # sonix_player, sonix_launch and sonix_logo come with the root fs: Buildroot
 # builds them (buildroot/package/sonix-player) and they are taken out of
-# rootfs.tar for the packer. On the stock root fs they are the ones
-# `make target` left in sonix-player/sonix-player (the Rockbox toolchain).
+# rootfs.tar for the packer.
 #
 # output/<model>/kernel-6.6/
 #   <model>.upt                the firmware
@@ -51,13 +46,11 @@
 #     goes on); these are listed as they are kept;
 #   - it is the R3 Pro II's sa_sound_hbc3000.ko: the packer takes the HBC3000
 #     configuration (lib/firmware/hbc3000.fw, which the 6.6 driver loads) out
-#     of the stock module, and only while it is there. The list above then
-#     removes it from the image.
+#     of the stock module. The list above then removes it from the image.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PACKER_SRC=$HERE/sonix-player/sonix-packer
-PLAYER_DIR=$HERE/sonix-player/sonix-player
 STAGE=$HERE/build/pack66
 OUTPUT=$HERE/output
 # model in output/ and original_firmware/ | folder name in the packer
@@ -67,11 +60,9 @@ die() { echo "error: $*" >&2; exit 1; }
 
 PACKER_ARGS=()
 WANT=()
-STOCK_ROOTFS=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--strip-debug-tools) PACKER_ARGS+=("$1") ;;
-	--stock-rootfs) STOCK_ROOTFS=1 ;;
 	-h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 	r1|r3proii) WANT+=("$1") ;;
 	*) die "unknown argument: $1 (see --help)" ;;
@@ -88,17 +79,11 @@ done
 [ -f "$PACKER_SRC/sonix_firmware_packer.sh" ] || die "no packer in $PACKER_SRC"
 PLAYER_BINS=(sonix_player sonix_launch sonix_logo)
 BASE_ROOTFS=$HERE/output/rootfs/rootfs.tar
-if [ "$STOCK_ROOTFS" = 0 ] && [ -f "$BASE_ROOTFS" ]; then
-	for f in "${PLAYER_BINS[@]}"; do
-		tar -tf "$BASE_ROOTFS" "./usr/bin/$f" >/dev/null 2>&1 ||
-			die "output/rootfs/rootfs.tar has no usr/bin/$f: rebuild it with ./build_rootfs.sh (BR2_PACKAGE_SONIX_PLAYER)"
-	done
-else
-	STOCK_ROOTFS=1
-	for f in "${PLAYER_BINS[@]}"; do
-		[ -f "$PLAYER_DIR/$f" ] || die "no $PLAYER_DIR/$f: run 'make target' in sonix-player/sonix-player"
-	done
-fi
+[ -f "$BASE_ROOTFS" ] || die "no output/rootfs/rootfs.tar: run ./build_rootfs.sh"
+for f in "${PLAYER_BINS[@]}"; do
+	tar -tf "$BASE_ROOTFS" "./usr/bin/$f" >/dev/null 2>&1 ||
+		die "output/rootfs/rootfs.tar has no usr/bin/$f: rebuild it with ./build_rootfs.sh (BR2_PACKAGE_SONIX_PLAYER)"
+done
 for tool in rsync 7z unsquashfs mksquashfs; do
 	command -v $tool >/dev/null || die "$tool is needed"
 done
@@ -114,17 +99,13 @@ mkdir -p "$STAGE"
 # the packer's own folder, minus anything a previous run left behind
 rsync -a --delete --exclude=temp/ --exclude=squashfs-root/ --exclude='*.upt' \
 	--exclude=rootfs_original.squashfs --exclude='extract-*/' --exclude='clean-stock/' "$PACKER_SRC/" "$STAGE/"
-if [ "$STOCK_ROOTFS" = 0 ]; then
-	tar -xf "$BASE_ROOTFS" -C "$STAGE" --strip-components=3 "${PLAYER_BINS[@]/#/./usr/bin/}"
-	echo "player: from output/rootfs/rootfs.tar"
-else
-	cp "${PLAYER_BINS[@]/#/$PLAYER_DIR/}" "$STAGE/"
-	echo "player: from sonix-player/sonix-player"
-fi
+tar -xf "$BASE_ROOTFS" -C "$STAGE" --strip-components=3 "${PLAYER_BINS[@]/#/./usr/bin/}"
+echo "player: from output/rootfs/rootfs.tar"
 find "$STAGE" -maxdepth 1 -name '*.upt' -delete
-# Only the models packed here get a kernel: the packer would otherwise put the
-# checkout's own kernel/xImage-<DIR> into a model not asked for.
+# Only the models packed here get a kernel (left from an earlier run, a
+# kernel/xImage-<DIR> would go into a model not asked for).
 rm -f "$STAGE"/kernel/xImage-* "$STAGE"/kernel/modules.builtin-*
+mkdir -p "$STAGE/kernel"
 
 # clean_stock UPT OUT_UPT MD66: OUT_UPT is the stock UPT with its
 # /module_driver cleaned (see above) against MD66, the 6.6 module_driver/.
@@ -178,15 +159,8 @@ for entry in "${MODELS[@]}"; do
 	left=$(clean_stock "${stock[0]}" "$STAGE/${model}_original.upt" "$k66/module_driver")
 
 	md=$STAGE/assets/$dir/module_driver
-	keep_hbc=
-	[ ! -f "$md/sa_sound_hbc3000.ko" ] || keep_hbc=$(mktemp "$STAGE/hbc.XXXXXX")
-	[ -z "$keep_hbc" ] || cp "$md/sa_sound_hbc3000.ko" "$keep_hbc"
 	rm -rf "$md" && mkdir -p "$md"
 	cp -a "$k66/module_driver/." "$md/"
-	if [ -n "$keep_hbc" ]; then
-		[ ! -e "$md/sa_sound_hbc3000.ko" ] || die "[$model] the 6.6 module_driver has a sa_sound_hbc3000.ko"
-		mv "$keep_hbc" "$md/sa_sound_hbc3000.ko"
-	fi
 
 	# stock modules still there that the 6.6 folder does not load: removed
 	# by the packer
@@ -199,12 +173,8 @@ for entry in "${MODELS[@]}"; do
 done
 [ ${#packed[@]} -gt 0 ] || die "nothing to pack: no stock firmware in original_firmware/"
 
-if [ "$STOCK_ROOTFS" = 0 ]; then
-	echo "=== root fs: output/rootfs/rootfs.tar ($(date -r "$BASE_ROOTFS" '+%F %T'))"
-	PACKER_ARGS+=(--base-rootfs "$BASE_ROOTFS")
-else
-	echo "=== root fs: the stock firmware's"
-fi
+echo "=== root fs: output/rootfs/rootfs.tar ($(date -r "$BASE_ROOTFS" '+%F %T'))"
+PACKER_ARGS+=(--base-rootfs "$BASE_ROOTFS")
 
 echo "=== packing"
 ( cd "$STAGE" && ./sonix_firmware_packer.sh ${PACKER_ARGS[@]+"${PACKER_ARGS[@]}"} )

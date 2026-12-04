@@ -15,7 +15,8 @@ BR2_mips_32r2=y
 BR2_MIPS_FP32_MODE_32=y
 
 # --- toolchain: built here, from source. glibc, as the stock one. Headers of
-# the 6.6 kernel the firmware runs (kernel-6.6/, 6.6.18).
+# the 6.6 kernel the firmware runs (kernel/). They are 6.6.18's: the kernel
+# is 6.6.163 now, same 6.6 user ABI, so they were left as they are.
 BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
 BR2_KERNEL_HEADERS_VERSION=y
 BR2_DEFAULT_KERNEL_VERSION="6.6.18"
@@ -64,9 +65,14 @@ BR2_PACKAGE_LIBOPENAPTX=y
 BR2_PACKAGE_BLUEZ_TOOLS=y
 BR2_PACKAGE_BRCM_PATCHRAM_PLUS=y
 # LDAC for bluez-alsa, sending and receiving: our packages
-# (buildroot/package/libldac, buildroot/package/libldacdec).
+# (buildroot/package/libldac, buildroot/package/libldacdec; libldac.mk turns
+# it on in bluez-alsa). AAC through fdk-aac, which Buildroot's bluez-alsa
+# picks up by itself.
 BR2_PACKAGE_LIBLDAC=y
 BR2_PACKAGE_LIBLDACDEC=y
+BR2_PACKAGE_FDK_AAC=y
+# bt_uart_setup, for the AIC8800 on the R1 (package/sonix-bt-uart-setup).
+BR2_PACKAGE_SONIX_BT_UART_SETUP=y
 
 # --- Wi-Fi and networking
 BR2_PACKAGE_WPA_SUPPLICANT=y
@@ -80,6 +86,8 @@ BR2_PACKAGE_SONIX_THTTPD=y
 # AirPlay: Shairport 1.x with the player's output (package/sonix-shairport),
 # against OpenSSL 3, so the image carries one OpenSSL and not two.
 BR2_PACKAGE_SONIX_SHAIRPORT=y
+# DLNA: dmrd, gmrender-resurrect with the player's output (package/sonix-dmrd).
+BR2_PACKAGE_SONIX_DMRD=y
 # ntpdate: the player sets the clock with /usr/bin/ntpdate (clock.c). Not
 # ntpd: nothing starts it, and the root fs partition has no room to spare.
 BR2_PACKAGE_NTP=y
@@ -107,9 +115,8 @@ BR2_PACKAGE_UTIL_LINUX_RFKILL=y
 # --- storage
 # No e2fsprogs: nothing on the device makes or checks an ext file system
 # (stock had only busybox's mke2fs and fsck), and it is 2 MB.
-# ntfs-3g: the player's own build (sonix-packer assets), with libntfs-3g
-# linked in; stock had only that one program.
-# BR2_PACKAGE_NTFS_3G is not set
+# ntfs-3g, for NTFS cards. Only the mount program, as stock.
+BR2_PACKAGE_NTFS_3G=y
 BR2_PACKAGE_MTD=y
 BR2_PACKAGE_DOSFSTOOLS=y
 BR2_PACKAGE_DOSFSTOOLS_MKFS_FAT=y
@@ -128,6 +135,10 @@ BR2_PACKAGE_TREE=y
 # build had it, the integer decoder.
 BR2_PACKAGE_SONIX_PLAYER=y
 BR2_PACKAGE_OPUS_FIXED_POINT=y
+# What the player loads when it needs it (dlopen): libsndfile for the WAV
+# variants it does not decode itself (ADPCM, a-law...), fdk-aac for AAC
+# (above, with bluez-alsa), OpenSSL for TLS.
+BR2_PACKAGE_LIBSNDFILE=y
 
 # --- output: a tarball. The packer makes the squashfs, with the rest on top.
 BR2_TARGET_ROOTFS_TAR=y

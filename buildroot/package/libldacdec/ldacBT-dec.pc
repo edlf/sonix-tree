@@ -1,0 +1,11 @@
+# Installed by libldacdec.mk: the project ships none, and bluez-alsa looks
+# for its LDAC decoder under this name (ldacBT-dec >= 2.0.0).
+prefix=/usr
+libdir=${prefix}/lib
+includedir=${prefix}/include/ldac
+
+Name: ldacBT-dec
+Description: LDAC Bluetooth decoder (libldacdec)
+Version: 2.0.0
+Libs: -L${libdir} -lldacdec
+Cflags: -I${includedir}

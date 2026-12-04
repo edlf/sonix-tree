@@ -6,8 +6,7 @@ config BR2_PACKAGE_SONIX_SHAIRPORT
 	  Shairport 1.x (abrasive), the AirPlay receiver, with an "ot"
 	  output that hands the audio and the track's names to Sonix
 	  Player. The output and its patch live in the player's tree
-	  (sonix-player/tools/system-libs/shairport), and are shared
-	  with the build for the stock root fs.
+	  (sonix-player/tools/system-programs/shairport).
 
 	  Started by /usr/bin/shairport_on.sh as
 	  `shairport -a <name> -o ot -M /tmp -b <fill>`.
