@@ -7,8 +7,8 @@ TARGET_DIR="$1"
 # Start scripts Buildroot's packages install that the firmware does not want
 # run at boot. The stock firmware ran none of these: no system log daemons, no
 # ntpd or crond (the player sets the clock with ntpdate itself), and
-# bluetoothd is started by the player when Bluetooth is switched on
-# (S80_bt_init, bt_init), not unconditionally.
+# bluetoothd is started by the player when Bluetooth is switched on, not
+# unconditionally.
 for s in S01syslogd S02klogd S49ntp S50crond S40bluetoothd; do
 	rm -f "$TARGET_DIR/etc/init.d/$s"
 done
@@ -18,6 +18,18 @@ done
 # userdata partition (and /data links to it), /mnt/sd_0 is where the player
 # mounts the microSD card, /mnt/udisk_0/disk_1 the stock USB-disk mount.
 mkdir -p "$TARGET_DIR/usr/data" "$TARGET_DIR/mnt/sd_0" "$TARGET_DIR/mnt/udisk_0/disk_1"
+ln -sfn usr/data "$TARGET_DIR/data"
+
+# The time zone lives on the writable data partition, as on the stock
+# firmware, so it can be set on a read-only root.
+ln -sfn /usr/data/localtime "$TARGET_DIR/etc/localtime"
+
+# The overlay's scripts, whatever mode git checked them out with.
+chmod 0755 "$TARGET_DIR"/etc/init.d/S* "$TARGET_DIR"/etc/init.d/adb/S* \
+	"$TARGET_DIR"/etc/mass_storage_*.sh "$TARGET_DIR"/sbin/usb_adb_enable.sh \
+	"$TARGET_DIR"/usr/bin/aic_radio.sh "$TARGET_DIR"/usr/bin/bootmode.sh \
+	"$TARGET_DIR"/usr/bin/mount_ubifs.sh "$TARGET_DIR"/usr/bin/recovery_all.sh \
+	"$TARGET_DIR"/usr/bin/shairport_off.sh "$TARGET_DIR"/usr/bin/wifi_mac.sh
 
 # Tools that come with libraries the player's daemons need, and that nothing
 # on the device runs: glib's GObject-introspection compilers (and the library

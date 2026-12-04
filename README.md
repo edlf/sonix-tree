@@ -42,8 +42,9 @@ Or step by step:
 ./build_uboot.sh                     # U-Boot (output/<model>/u-boot-hiby_<model>.zip)
 ```
 
-The packer still starts from HiBy's own firmware for the files that are
-the device's (firmware blobs, init scripts): put it in `original_firmware/`
+The packer still takes from HiBy's own firmware what has no source (the
+radios' and DACs' firmware blobs, the kernel modules, the Wi-Fi transfer
+page); every script comes from this tree. Put it in `original_firmware/`
 as `<model>(<version>).upt`. The first `build_rootfs.sh` builds the
 toolchain and takes an hour or more.
 

@@ -1,8 +1,9 @@
 #!/bin/sh
 #
-# recovery_all.sh 0|1 -- Zee's Recovery's factory reset: deletes everything
-# on the userdata partition (/usr/data), or everything but the stock
-# player's track database (usrlocal_media.db) with 1.
+# recovery_all.sh 0|1 -- the factory reset: deletes everything on the
+# userdata partition (/usr/data), or everything but the stock player's track
+# database (usrlocal_media.db) with 1. Run by S39_recovery.recovery at boot
+# when Sonix Player left the note for it, and by Zee's Recovery.
 #
 # When userdata cannot be mounted, a full reset (0) formats the partition
 # instead (ubiformat keeps the erase counters); the main system makes its

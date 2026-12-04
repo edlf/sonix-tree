@@ -1,0 +1,13 @@
+#!/bin/sh
+#
+# The kernel's modules: /module_driver/driver_default_init_script.sh, the
+# 6.6 kernel's list (kernel/module_drivers/userspace/<model>/ in sonix-tree).
+
+case "$1" in
+start)
+	[ -x /module_driver/driver_default_init_script.sh ] || exit 0
+	cd /module_driver && ./driver_default_init_script.sh
+	;;
+stop) ;;
+*) echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac

@@ -1,0 +1,52 @@
+#!/bin/sh
+#
+# adb over USB: a configfs gadget "adb_demo" with one FunctionFS function,
+# served by adbd. adbd binds the gadget to the USB controller itself, once it
+# has written its descriptors (/sbin/usb_adb_enable.sh). Sonix Player runs
+# "S440adb start|stop" (src/system/device/adb.c) and looks for the gadget to
+# know whether it is on.
+
+G=/sys/kernel/config/usb_gadget/adb_demo
+FFS=/dev/usb-ffs/adb
+
+start() {
+	[ -f /usr/data/disableadb ] && { echo "adb: disabled (/usr/data/disableadb)"; exit 1; }
+	[ -d "$G" ] && { echo "adb: already on"; exit 1; }
+	[ -d /sys/kernel/config/usb_gadget ] || mount -t configfs none /sys/kernel/config
+	mkdir "$G" || exit 1
+	cd "$G" || exit 1
+	echo 0x18d1 >idVendor
+	echo 0xd002 >idProduct
+	echo 0x0200 >bcdUSB
+	echo 0x0100 >bcdDevice
+	mkdir strings/0x409
+	echo "Sonix" >strings/0x409/manufacturer
+	echo "Sonix" >strings/0x409/product
+	echo "sonix" >strings/0x409/serialnumber
+	mkdir configs/c.1 configs/c.1/strings/0x409
+	echo 120 >configs/c.1/MaxPower
+	echo adb >configs/c.1/strings/0x409/configuration
+	mkdir functions/ffs.adb
+	ln -s functions/ffs.adb configs/c.1
+	mkdir -p "$FFS"
+	grep -q " $FFS " /proc/mounts || mount -t functionfs adb "$FFS"
+	killall adbd 2>/dev/null
+	/usr/bin/adbd &
+}
+
+stop() {
+	[ -d "$G" ] || { echo "adb: not on"; exit 1; }
+	echo "" >"$G/UDC" 2>/dev/null
+	killall adbd 2>/dev/null
+	sleep 0.2
+	umount "$FFS" 2>/dev/null
+	rm -f "$G/configs/c.1/ffs.adb"
+	rmdir "$G/functions/ffs.adb" "$G/configs/c.1/strings/0x409" "$G/configs/c.1" \
+		"$G/strings/0x409" "$G"
+}
+
+case "$1" in
+start) start ;;
+stop) stop ;;
+*) echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac

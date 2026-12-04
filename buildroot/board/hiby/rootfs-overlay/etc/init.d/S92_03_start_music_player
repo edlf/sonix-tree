@@ -1,0 +1,17 @@
+#!/bin/sh
+#
+# Starts Sonix Player through its launcher, in the background.
+
+LAUNCHER=/usr/bin/sonix_player.sh
+
+case "$1" in
+start)
+	if [ -x $LAUNCHER ]; then
+		$LAUNCHER &
+	else
+		echo "$0: no $LAUNCHER"
+	fi
+	;;
+stop) ;;
+*) echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac
