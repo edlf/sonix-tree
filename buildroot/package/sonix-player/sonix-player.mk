@@ -41,9 +41,15 @@ SONIX_PLAYER_POST_RSYNC_HOOKS += SONIX_PLAYER_LINK_LVGL
 # WavPack 4.0 and earlier files too, as the player's own static build had it.
 WAVPACK_CONF_OPTS += --enable-legacy
 
+# TARGET_CPPFLAGS with the compilers: the Makefile sets its own CFLAGS, and
+# what Buildroot defines for every program has to reach it too -- above all
+# -D_TIME_BITS=64 (BR2_TIME_BITS_64). Built without it, the player has a
+# 32-bit time_t: every stat() of a file dated past 2038 fails, SQLite cannot
+# open a database in such a folder, and structs with a time_t in them
+# (alsa-lib's timestamps) no longer match the libraries'.
 SONIX_PLAYER_MAKE_OPTS = \
-	CROSS_CC="$(TARGET_CC)" \
-	CROSS_CXX="$(TARGET_CXX)" \
+	CROSS_CC="$(TARGET_CC) $(TARGET_CPPFLAGS)" \
+	CROSS_CXX="$(TARGET_CXX) $(TARGET_CPPFLAGS)" \
 	CROSS_STRIP="$(TARGET_CROSS)strip" \
 	PKG_CONFIG_TARGET="$(PKG_CONFIG_HOST_BINARY)" \
 	STREAMKEYS_KEY="$(SONIX_PLAYER_SITE)/streaming-keys.key"

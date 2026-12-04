@@ -15,7 +15,7 @@
 #
 # The two come out of the same .upt, so the modules in the root fs are that
 # kernel's: flash them together. The player has to be in the fastboot of Zee's
-# bootloader (hold Play/Pause at power-on, or "Reboot to fastboot" in the
+# bootloader (hold Volume down at power-on, or "Reboot to fastboot" in the
 # recovery's Advanced menu). Zee's fastboot checks each image before writing
 # it (uImage header for the kernel).
 set -euo pipefail
@@ -45,7 +45,7 @@ for f in "$KERNEL" "$ROOTFS"; do
 	[ -f "$f" ] || die "no ${f#"$HERE"/}: run ./pack_firmware.sh"
 done
 [ -n "$(fastboot devices)" ] ||
-	die "no player in fastboot: hold Play/Pause at power-on (Zee's bootloader), then run this again"
+	die "no player in fastboot: hold Volume down at power-on (Zee's bootloader), then run this again"
 
 # flash PARTITION FILE, then give the player a second to clear its busy flag
 flash() {

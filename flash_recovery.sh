@@ -11,7 +11,7 @@
 #
 # Always both: the root fs is made for that kernel (6.6), not HiBy's. The
 # player has to be in the fastboot of Zee's bootloader
-# (hold Play/Pause at power-on, or "Reboot to fastboot" in the recovery).
+# (hold Volume down at power-on, or "Reboot to fastboot" in the recovery).
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -37,7 +37,7 @@ for f in "$KERNEL" "$ROOTFS"; do
 	[ -f "$f" ] || die "no ${f#"$HERE"/}: run ./build_recovery.sh $MODEL"
 done
 [ -n "$(fastboot devices)" ] ||
-	die "no player in fastboot: hold Play/Pause at power-on (Zee's bootloader), then run this again"
+	die "no player in fastboot: hold Volume down at power-on (Zee's bootloader), then run this again"
 
 # flash PARTITION FILE, then give the player a second to clear its busy flag
 flash() {

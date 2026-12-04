@@ -32,8 +32,11 @@ ZEES_RECOVERY_GIT_VERSION = \
 
 ZEES_RECOVERY_MODELS = r1 r3proii
 
+# TARGET_CPPFLAGS with the compiler, since the Makefile sets its own CFLAGS:
+# -D_TIME_BITS=64 (BR2_TIME_BITS_64) above all, or the app's time_t stays
+# 32-bit and files dated past 2038 cannot be stat()ed.
 ZEES_RECOVERY_MAKE_OPTS = \
-	CROSS_CC="$(TARGET_CC)" \
+	CROSS_CC="$(TARGET_CC) $(TARGET_CPPFLAGS)" \
 	CROSS_STRIP="$(TARGET_CROSS)strip" \
 	PKG_CONFIG_TARGET="$(PKG_CONFIG_HOST_BINARY)" \
 	LVGL_DIR=$(@D)/lvgl \

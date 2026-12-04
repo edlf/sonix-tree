@@ -22,6 +22,7 @@ BR2_TOOLCHAIN_EXTERNAL_HEADERS_6_6=y
 BR2_TOOLCHAIN_EXTERNAL_CUSTOM_GLIBC=y
 BR2_TOOLCHAIN_EXTERNAL_CXX=y
 # BR2_TOOLCHAIN_EXTERNAL_INET_RPC is not set
+BR2_TIME_BITS_64=y
 
 # --- system: BusyBox init with mdev, no getty; a shell on the serial console.
 BR2_TARGET_GENERIC_HOSTNAME="zees-recovery"
@@ -47,6 +48,12 @@ BR2_PACKAGE_ANDROID_TOOLS=y
 BR2_PACKAGE_ANDROID_TOOLS_ADBD=y
 # BR2_PACKAGE_ANDROID_TOOLS_ADB is not set
 # BR2_PACKAGE_ANDROID_TOOLS_FASTBOOT is not set
+# fsck.exfat (exfatprogs) and fsck.fat (dosfstools), alone: the app repairs
+# a card left dirty at start-up (storage_check_dirty()). The other exFAT
+# tools go in post-build; dosfstools installs only the tools chosen here.
+BR2_PACKAGE_EXFATPROGS=y
+BR2_PACKAGE_DOSFSTOOLS=y
+BR2_PACKAGE_DOSFSTOOLS_FSCK_FAT=y
 
 # --- the app (package/zees-recovery), from ../recovery.
 BR2_PACKAGE_ZEES_RECOVERY=y

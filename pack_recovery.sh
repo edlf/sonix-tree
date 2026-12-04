@@ -21,7 +21,7 @@
 #                                            recovery: it comes from the
 #                                            microSD card
 #                                            (u-boot-hiby_<model>.zip)
-# packed as squashfs, lzo, 128 KiB blocks. The 6.6 kernel has every driver
+# packed as squashfs, zstd, 128 KiB blocks. The 6.6 kernel has every driver
 # the recovery uses built in, so the root fs has no modules.
 #
 # Both have to fit their partitions: kernel2 is 0x500000 bytes (5 MiB),
@@ -78,7 +78,7 @@ fakeroot -- sh -e -c '
 	install -m 0755 "$3" "$R/usr/bin/zees_recovery"
 	mkdir -p "$R/usr/share/zees-recovery"
 	install -m 0644 "$1/partition-table.bin" "$1/partition-table.bin.md5" "$R/usr/share/zees-recovery/"
-	mksquashfs "$R" "$4" -comp lzo -b 131072 -noappend -no-progress >"$1/mksquashfs.log"
+	mksquashfs "$R" "$4" -comp zstd -Xcompression-level 19 -b 131072 -noappend -no-progress >"$1/mksquashfs.log"
 ' sh "$STAGE" "$TAR" "$APP" "$OUT" || { cat "$STAGE/mksquashfs.log" >&2 2>/dev/null; die "packing failed"; }
 
 SIZE=$(stat -c %s "$OUT")

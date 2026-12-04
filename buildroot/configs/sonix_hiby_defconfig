@@ -22,6 +22,7 @@ BR2_KERNEL_HEADERS_VERSION=y
 BR2_DEFAULT_KERNEL_VERSION="6.6.18"
 BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_6_6=y
 BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_TIME_BITS_64=y
 
 # --- system: BusyBox init with mdev, as the stock one.
 BR2_TARGET_GENERIC_HOSTNAME="sonix"
@@ -119,7 +120,14 @@ BR2_PACKAGE_UTIL_LINUX_RFKILL=y
 BR2_PACKAGE_NTFS_3G=y
 BR2_PACKAGE_MTD=y
 BR2_PACKAGE_DOSFSTOOLS=y
+# fsck.fat: the player checks a FAT card that was not unmounted cleanly (the
+# boot sector's dirty flag) before mounting it.
+BR2_PACKAGE_DOSFSTOOLS_FSCK_FAT=y
 BR2_PACKAGE_DOSFSTOOLS_MKFS_FAT=y
+# exfatprogs, for fsck.exfat alone: the player checks an exFAT card that was
+# not unmounted cleanly (the volume's dirty flag) before mounting it. The
+# other tools are removed in post-build.sh.
+BR2_PACKAGE_EXFATPROGS=y
 
 # --- adb and the debugging tools the stock image had
 BR2_PACKAGE_ANDROID_TOOLS=y

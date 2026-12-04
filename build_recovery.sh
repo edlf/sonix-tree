@@ -24,7 +24,7 @@
 #      recovery/, rebuilt every time)
 #   4. the image, per player: ./pack_recovery.sh MODEL
 #
-# Flashing (Zee's bootloader in fastboot: hold Play/Pause at power-on), both
+# Flashing (Zee's bootloader in fastboot: hold Volume down at power-on), both
 # partitions together:
 #   fastboot flash kernel2 output/r1/kernel2-recovery.xImage
 #   fastboot flash rootfs2 output/r1/rootfs2-recovery.squashfs
@@ -81,7 +81,7 @@ for MODEL in "${MODELS[@]}"; do
 done
 
 echo
-echo "##### done. Flash with Zee's bootloader in fastboot (hold Play/Pause at power-on):"
+echo "##### done. Flash with Zee's bootloader in fastboot (hold Volume down at power-on):"
 for MODEL in "${MODELS[@]}"; do
 	echo "  fastboot flash kernel2 output/$MODEL/kernel2-recovery.xImage"
 	echo "  fastboot flash rootfs2 output/$MODEL/rootfs2-recovery.squashfs"

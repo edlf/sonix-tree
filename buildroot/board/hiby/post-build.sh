@@ -41,3 +41,10 @@ rm -f "$TARGET_DIR"/usr/bin/gi-compile-repository \
 	"$TARGET_DIR"/usr/lib/libgirepository-2.0.so* \
 	"$TARGET_DIR"/usr/bin/pcre2grep "$TARGET_DIR"/usr/bin/pcre2test \
 	"$TARGET_DIR"/usr/lib/libpcre2-posix.so*
+
+# exfatprogs is here for fsck.exfat alone (the player runs it on a card left
+# dirty, as it does fsck.fat on a FAT one); nothing on the device makes,
+# relabels or images an exFAT volume.
+rm -f "$TARGET_DIR"/usr/sbin/mkfs.exfat "$TARGET_DIR"/usr/sbin/tune.exfat \
+	"$TARGET_DIR"/usr/sbin/exfatlabel "$TARGET_DIR"/usr/sbin/dump.exfat \
+	"$TARGET_DIR"/usr/sbin/exfat2img

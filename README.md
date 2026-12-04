@@ -17,7 +17,7 @@ Build it for a player (R1 by default):
 This writes `output/<model>/kernel2-recovery.xImage` (the 6.6 kernel) and
 `output/<model>/rootfs2-recovery.squashfs` (a Buildroot root fs of its own,
 `buildroot/configs/sonix_recovery_defconfig`). Nothing comes from HiBy's
-firmware. Flash both from the fastboot of Zee's bootloader (hold Play/Pause
+firmware. Flash both from the fastboot of Zee's bootloader (hold Volume down
 at power-on):
 
 ```

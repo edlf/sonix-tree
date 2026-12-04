@@ -18,3 +18,9 @@ chmod 0755 "$TARGET_DIR"/etc/init.d/S21userdata "$TARGET_DIR"/etc/init.d/S90zees
 	"$TARGET_DIR"/etc/init.d/T90adb "$TARGET_DIR"/etc/init.d/adb/S440adb \
 	"$TARGET_DIR"/sbin/usb_adb_enable.sh "$TARGET_DIR"/usr/bin/recovery_all.sh \
 	"$TARGET_DIR"/usr/bin/usb_dev_mass_storage.sh
+
+# exfatprogs is here for fsck.exfat alone; nothing here makes, relabels or
+# images an exFAT volume.
+rm -f "$TARGET_DIR"/usr/sbin/mkfs.exfat "$TARGET_DIR"/usr/sbin/tune.exfat \
+	"$TARGET_DIR"/usr/sbin/exfatlabel "$TARGET_DIR"/usr/sbin/dump.exfat \
+	"$TARGET_DIR"/usr/sbin/exfat2img

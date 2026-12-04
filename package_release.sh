@@ -62,7 +62,7 @@ write_flash_sh() { # MODEL NAME FILE
 #                            partition table
 #   ./flash.sh ... --no-reboot   stay in fastboot afterwards
 #
-# The player has to be in the fastboot of Zee's bootloader: hold Play/Pause
+# The player has to be in the fastboot of Zee's bootloader: hold Volume down
 # while powering it on. fastboot (Android platform-tools) has to be on the
 # PATH, or FASTBOOT=/path/to/fastboot.
 set -e
@@ -80,7 +80,7 @@ done
 
 command -v "\$FB" >/dev/null || { echo "fastboot not found: install Android platform-tools"; exit 1; }
 if [ -z "\$("\$FB" devices)" ]; then
-	echo "No player in fastboot. Hold Play/Pause while powering it on, then run this again."
+	echo "No player in fastboot. Hold Volume down while powering it on, then run this again."
 	exit 1
 fi
 product=\$("\$FB" getvar product 2>&1 | sed -n 's/^product: *//p' | tr -d '\r')
@@ -134,7 +134,7 @@ rem   flash.bat uboot         only the bootloader (uboot); keeps the player's
 rem                           partition table
 rem   flash.bat ... --no-reboot   stay in fastboot afterwards
 rem
-rem The player has to be in the fastboot of Zee's bootloader: hold Play/Pause
+rem The player has to be in the fastboot of Zee's bootloader: hold Volume down
 rem while powering it on. fastboot.exe (Android platform-tools) has to be in
 rem this folder or on the PATH.
 setlocal
@@ -159,7 +159,7 @@ if errorlevel 1 (
 set DEV=
 for /f "tokens=1" %%d in ('fastboot devices') do set DEV=%%d
 if "%DEV%"=="" (
-	echo No player in fastboot. Hold Play/Pause while powering it on, then run this again.
+	echo No player in fastboot. Hold Volume down while powering it on, then run this again.
 	goto fail
 )
 set PRODUCT=
@@ -216,7 +216,7 @@ Sonix for the HiBy $2 ($VERSION)
   kernel2-recovery.xImage, rootfs2-recovery.squashfs  Zee's Recovery
   u-boot-hiby_$1.bin                                Zee's bootloader
 
-1. Put the player in fastboot: hold Play/Pause while powering it on. This
+1. Put the player in fastboot: hold Volume down while powering it on. This
    needs Zee's bootloader (Advanced > Install fastboot in Zee's Recovery).
 2. Connect it over USB and run, from this folder:
      Linux / macOS:  ./flash.sh
