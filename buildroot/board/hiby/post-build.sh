@@ -48,3 +48,13 @@ rm -f "$TARGET_DIR"/usr/bin/gi-compile-repository \
 rm -f "$TARGET_DIR"/usr/sbin/mkfs.exfat "$TARGET_DIR"/usr/sbin/tune.exfat \
 	"$TARGET_DIR"/usr/sbin/exfatlabel "$TARGET_DIR"/usr/sbin/dump.exfat \
 	"$TARGET_DIR"/usr/sbin/exfat2img
+
+# Installed with the toolchain or as other packages' dependencies, and used by
+# nothing on the device (no program links or runs them):
+#   libstdc++     the player links it statically; nothing else is C++
+#   zoneinfo      tzdata (BR2_TARGET_TZ_INFO): the player sets TZ from its own
+#                 rules (src/system/device/tzrules.c)
+#   libevent      ntp's dependency; ntpdate does not link it
+#   aserver       alsa-lib's ALSA server
+rm -rf "$TARGET_DIR"/usr/lib/libstdc++.so* "$TARGET_DIR"/usr/share/zoneinfo \
+	"$TARGET_DIR"/usr/lib/libevent*.so* "$TARGET_DIR"/usr/bin/aserver

@@ -6,7 +6,6 @@
 #   ./build_firmware.sh --with-uboot            U-Boot too (step 1)
 #   ./build_firmware.sh --skip-kernel           reuse the 6.6 kernels in
 #                                               output/<model>/kernel-6.6/
-#   ./build_firmware.sh --strip-debug-tools     passed on to pack_firmware.sh
 #   ./build_firmware.sh --jobs 8                parallel jobs (default: CPUs)
 #
 # 1. build_kernel.sh <models>
@@ -36,12 +35,10 @@ step() { echo; echo "##### $*"; }
 JOBS=$(nproc)
 SKIP_KERNEL=0
 KERNEL_ARGS=()
-PACK_ARGS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--skip-kernel) SKIP_KERNEL=1 ;;
 	--with-uboot) KERNEL_ARGS+=("$1") ;;
-	--strip-debug-tools) PACK_ARGS+=("$1") ;;
 	--jobs) [ $# -ge 2 ] || die "--jobs needs a number"; JOBS=$2; shift ;;
 	-h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 	*) die "unknown option: $1 (see --help)" ;;
@@ -86,7 +83,7 @@ step "2/3 building the root fs and sonix-player"
 "$HERE/build_rootfs.sh"
 
 step "3/3 packing the firmware"
-"$HERE/pack_firmware.sh" ${PACK_ARGS[@]+"${PACK_ARGS[@]}"} "${MODELS[@]}"
+"$HERE/pack_firmware.sh" "${MODELS[@]}"
 
 echo
 for model in "${MODELS[@]}"; do
