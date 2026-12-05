@@ -22,7 +22,8 @@ SONIX_PLAYER_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = \
 	--exclude /lvgl --exclude /tmp \
 	--exclude /build_host --exclude /build_target --exclude /build_gen \
 	--exclude /sonix_player --exclude /sonix_player_debug --exclude /sonix_player_host \
-	--exclude /sonix_launch --exclude /sonix_logo --exclude /compile_commands.json \
+	--exclude /sonix_launch --exclude /sonix_logo --exclude /sonix_webcgi \
+	--exclude /compile_commands.json \
 	--exclude /streaming-keys.key
 
 # The licence is the repository's, a level above what is copied.
@@ -56,11 +57,11 @@ SONIX_PLAYER_MAKE_OPTS = \
 
 define SONIX_PLAYER_BUILD_CMDS
 	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) $(SONIX_PLAYER_MAKE_OPTS) \
-		sonix_player sonix_launch sonix_logo
+		sonix_player sonix_launch sonix_logo sonix_webcgi
 endef
 
 # The Wi-Fi transfer page, served from /usr/share/web as it is (see "the
-# document root" in src/system/net/wifitransfer.c): the page, the player
+# document root" in src/system/net/wifitransfer.c): the page, sonix_webcgi
 # linked in as its CGI programs (webcgi.h), the player's two faces as fonts/,
 # and config.json, a link to what the player writes when it starts the
 # server. hostname comes with the assets.
@@ -70,10 +71,11 @@ define SONIX_PLAYER_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/sonix_player $(TARGET_DIR)/usr/bin/sonix_player
 	$(INSTALL) -D -m 0755 $(@D)/sonix_launch $(TARGET_DIR)/usr/bin/sonix_launch
 	$(INSTALL) -D -m 0755 $(@D)/sonix_logo $(TARGET_DIR)/usr/bin/sonix_logo
+	$(INSTALL) -D -m 0755 $(@D)/sonix_webcgi $(TARGET_DIR)/usr/bin/sonix_webcgi
 	rm -rf $(TARGET_DIR)/usr/share/web
 	$(INSTALL) -D -m 0644 $(@D)/web/build/index.html $(TARGET_DIR)/usr/share/web/index.html
 	for n in $(SONIX_PLAYER_WEB_CGI); do \
-		ln -sfn /usr/bin/sonix_player $(TARGET_DIR)/usr/share/web/$$n || exit 1; \
+		ln -sfn /usr/bin/sonix_webcgi $(TARGET_DIR)/usr/share/web/$$n || exit 1; \
 	done
 	mkdir -p $(TARGET_DIR)/usr/share/web/fonts
 	ln -sfn /usr/resource/sonix/fonts/default.otf $(TARGET_DIR)/usr/share/web/fonts/default.otf
