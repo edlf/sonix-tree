@@ -87,6 +87,9 @@ BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
 BR2_PACKAGE_WPA_SUPPLICANT_CTRL_IFACE=y
 BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
 BR2_PACKAGE_IPERF3=y
+# WireGuard (the kernel has it built in): wg alone. No wg-quick, which needs
+# bash; BusyBox's ip makes the interface (ip link add wg0 type wireguard).
+BR2_PACKAGE_WIREGUARD_TOOLS=y
 # The transfer page's server: our package (buildroot/package/sonix-thttpd).
 BR2_PACKAGE_SONIX_THTTPD=y
 # AirPlay: Shairport 1.x with the player's output (package/sonix-shairport),
