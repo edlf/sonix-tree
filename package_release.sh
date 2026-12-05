@@ -1,6 +1,7 @@
 #!/bin/bash
-# Puts what is flashed to a player into one zip per player, with the scripts
-# that flash it, for Linux/macOS (flash.sh) and Windows (flash.bat):
+# Puts what is flashed to a player into zips, with the scripts that flash it,
+# for Linux/macOS (flash.sh) and Windows (flash.bat): per player one with
+# everything, and one each for the system, the recovery and the bootloader:
 #
 #   ./package_release.sh                 r1 and r3proii
 #   ./package_release.sh r3proii         only the ones named
@@ -8,7 +9,12 @@
 #   ./package_release.sh --sources ...   also the sources, and HiBy's files
 #                                        (and the licences zip)
 #
-# output/release/sonix-<model>-<version>.zip, holding sonix-<model>-<version>/:
+# output/release/, each zip holding a folder of its own name:
+#   sonix-<model>-<version>.zip           everything below
+#   sonix-<model>-system-<version>.zip    the system
+#   sonix-<model>-recovery-<version>.zip  Zee's Recovery
+#   sonix-<model>-uboot-<version>.zip     Zee's bootloader, both images
+#
 #   kernel-system.xImage       the system: the 6.6 kernel   -> kernel
 #   rootfs-system.squashfs     the system root fs           -> rootfs
 #   kernel2-recovery.xImage    Zee's Recovery: the kernel   -> kernel2
@@ -21,16 +27,21 @@
 #                              unless "fastboot oem allow-table-update" came
 #                              first)
 #                                                           -> uboot
-#   flash.sh, flash.bat        flash the system and recovery, or "system" /
+#   u-boot-hiby_<model>-cloner.bin
+#                              the same, partition table blank: for
+#                              Ingenic's USB boot tool (cloner), or to keep
+#                              the player's table; the scripts don't flash it
+#   flash.sh, flash.bat        flash what the zip holds. The full one: the
+#                              system and recovery, or "system" /
 #                              "recovery" / "uboot" only
 #   README.txt                 how
 #
 # The images come from ./pack_firmware.sh (output/<model>/kernel-6.6/),
 # ./build_recovery.sh and ./build_uboot.sh (output/<model>/); build them
-# first. A player with an image missing is skipped, with a warning naming the
-# script to run: the others are still packaged, and the script ends with the
-# list of skipped players and exit status 1. <version> is
-# sonix-tree's `git describe`.
+# first. A missing image is reported with the script to run, and the zips
+# that need it (and the full one) are skipped: the others are still made,
+# and the script ends with the list of skipped zips and exit status 1.
+# <version> is sonix-tree's `git describe`.
 #
 # --legal-info also makes output/release/sonix-legal-info-<version>.zip: what
 # Buildroot's legal-info says of the two root fs (./build_rootfs.sh legal-info
@@ -93,19 +104,62 @@ command -v zip >/dev/null || die "zip is needed"
 
 VERSION=$(git -C "$HERE" describe --always --dirty 2>/dev/null || date +%Y%m%d)
 
+# --- packages --------------------------------------------------------------
+# Each player gets four zips. A KIND is one of them:
+#   full      everything: the system, the recovery, both bootloader images
+#   system    the system (kernel, rootfs)
+#   recovery  Zee's Recovery (kernel2, rootfs2)
+#   uboot     Zee's bootloader, both images
+# kind_parts KIND: what flash.sh takes, the default first
+kind_parts() {
+	case $1 in
+	full) echo "all system recovery uboot" ;;
+	*) echo "$1" ;;
+	esac
+}
+# kind_dir MODEL KIND: the zip's (and its folder's) name
+kind_dir() {
+	case $2 in
+	full) echo "sonix-$1-$VERSION" ;;
+	*) echo "sonix-$1-$2-$VERSION" ;;
+	esac
+}
+
+# usage_lines KIND PREFIX CMD: the usage lines of the flash scripts
+usage_lines() {
+	local p=$2 c=$3 q
+	# continuation lines: under the descriptions
+	q=$p$(printf '%*s' $((3 + ${#c} + 15)) '')
+	case $1 in
+	full)
+		echo "$p   $c               the system and Zee's Recovery"
+		echo "$p   $c system        only the system (kernel, rootfs)"
+		echo "$p   $c recovery      only the recovery (kernel2, rootfs2)"
+		echo "$p   $c uboot         only the bootloader (uboot), with its partition"
+		echo "${q}table; refused if the player's partition sizes"
+		echo "${q}differ from it"
+		;;
+	system) echo "$p   $c               the system (kernel, rootfs)" ;;
+	recovery) echo "$p   $c               Zee's Recovery (kernel2, rootfs2)" ;;
+	uboot)
+		echo "$p   $c               the bootloader (uboot), with its partition table;"
+		echo "${q}refused if the player's partition sizes differ"
+		echo "${q}from it"
+		;;
+	esac
+	echo "$p   $c ... --no-reboot   stay in fastboot afterwards"
+}
+
 # --- flash.sh --------------------------------------------------------------
-write_flash_sh() { # MODEL NAME FILE
+write_flash_sh() { # MODEL NAME FILE KIND
+	local parts pat
+	parts=$(kind_parts "$4")
+	pat=${parts// /|}
 	cat >"$3" <<EOF
 #!/bin/sh
 # Flashes Sonix to a HiBy $2 with fastboot.
 #
-#   ./flash.sh               the system and Zee's Recovery
-#   ./flash.sh system        only the system (kernel, rootfs)
-#   ./flash.sh recovery      only the recovery (kernel2, rootfs2)
-#   ./flash.sh uboot         only the bootloader (uboot), with its partition
-#                            table; refused if the player's partition sizes
-#                            differ from it
-#   ./flash.sh ... --no-reboot   stay in fastboot afterwards
+$(usage_lines "$4" "#" "./flash.sh")
 #
 # The player has to be in the fastboot of Zee's bootloader: hold Volume down
 # while powering it on. fastboot (Android platform-tools) has to be on the
@@ -113,13 +167,13 @@ write_flash_sh() { # MODEL NAME FILE
 set -e
 cd "\$(dirname "\$0")"
 FB=\${FASTBOOT:-fastboot}
-WHAT=all
+WHAT=${parts%% *}
 REBOOT=1
 for a in "\$@"; do
 	case "\$a" in
-	all|system|recovery|uboot) WHAT=\$a ;;
+	$pat) WHAT=\$a ;;
 	--no-reboot) REBOOT=0 ;;
-	*) echo "usage: \$0 [all|system|recovery|uboot] [--no-reboot]"; exit 1 ;;
+	*) echo "usage: \$0 [$pat] [--no-reboot]"; exit 1 ;;
 	esac
 done
 
@@ -167,30 +221,29 @@ EOF
 }
 
 # --- flash.bat (CRLF) ------------------------------------------------------
-write_flash_bat() { # MODEL NAME FILE
+write_flash_bat() { # MODEL NAME FILE KIND
+	local parts p chain=""
+	parts=$(kind_parts "$4")
+	for p in $parts; do
+		chain+="if /i \"%~1\"==\"$p\" (set WHAT=$p) else "
+	done
 	sed 's/$/\r/' >"$3" <<EOF
 @echo off
 rem Flashes Sonix to a HiBy $2 with fastboot.
 rem
-rem   flash.bat               the system and Zee's Recovery
-rem   flash.bat system        only the system (kernel, rootfs)
-rem   flash.bat recovery      only the recovery (kernel2, rootfs2)
-rem   flash.bat uboot         only the bootloader (uboot), with its partition
-rem                           table; refused if the player's partition sizes
-rem                           differ from it
-rem   flash.bat ... --no-reboot   stay in fastboot afterwards
+$(usage_lines "$4" "rem" "flash.bat")
 rem
 rem The player has to be in the fastboot of Zee's bootloader: hold Volume down
 rem while powering it on. fastboot.exe (Android platform-tools) has to be in
 rem this folder or on the PATH.
 setlocal
 cd /d "%~dp0"
-set WHAT=all
+set WHAT=${parts%% *}
 set REBOOT=1
 :args
 if "%~1"=="" goto argsdone
-if /i "%~1"=="all" (set WHAT=all) else if /i "%~1"=="system" (set WHAT=system) else if /i "%~1"=="recovery" (set WHAT=recovery) else if /i "%~1"=="uboot" (set WHAT=uboot) else if /i "%~1"=="--no-reboot" (set REBOOT=0) else (
-	echo usage: flash.bat [all^|system^|recovery^|uboot] [--no-reboot]
+${chain}if /i "%~1"=="--no-reboot" (set REBOOT=0) else (
+	echo usage: flash.bat [${parts// /^|}] [--no-reboot]
 	goto fail
 )
 shift
@@ -254,89 +307,134 @@ exit /b 1
 EOF
 }
 
-write_readme() { # MODEL NAME FILE
-	sed 's/$/\r/' >"$3" <<EOF
-Sonix for the HiBy $2 ($VERSION)
-
-  kernel-system.xImage, rootfs-system.squashfs      the system
-  kernel2-recovery.xImage, rootfs2-recovery.squashfs  Zee's Recovery
-  u-boot-hiby_$1.bin                                Zee's bootloader
-
-1. Put the player in fastboot: hold Volume down while powering it on. This
-   needs Zee's bootloader (Advanced > Install fastboot in Zee's Recovery).
-2. Connect it over USB and run, from this folder:
-     Linux / macOS:  ./flash.sh
-     Windows:        flash.bat   (fastboot.exe in this folder or on the PATH)
-   "system" or "recovery" after it flashes only that part. The script checks
-   the player is a $2 before it writes anything.
-3. To update the bootloader itself: ./flash.sh uboot (flash.bat uboot).
-   It is not part of the default: a write that fails there leaves the
-   player with nothing to boot. It writes the partition table the image
-   carries, the player's stock layout, over the player's. If the player's
-   partitions are laid out otherwise, fastboot refuses it and nothing is
-   written (only the name of the recovery root fs, "rootfs" or "rootfs2",
-   may differ). To replace the player's layout on purpose, run
-     fastboot oem allow-table-update
-   right before it: that lets the next bootloader write change the table,
-   once.
-
-Licences: sonix-legal-info-$VERSION.zip, released with this one.
-
-fastboot is part of Android platform-tools:
-https://developer.android.com/tools/releases/platform-tools
-Flash each pair together: a kernel with its own root fs.
-EOF
+# --- README.txt (CRLF) -----------------------------------------------------
+write_readme() { # MODEL NAME FILE KIND
+	local m=$1 n=$2 kind=$4 uboot_cmd
+	{
+		echo "Sonix for the HiBy $n ($VERSION)"
+		echo
+		case $kind in full|system)
+			echo "  kernel-system.xImage, rootfs-system.squashfs        the system" ;; esac
+		case $kind in full|recovery)
+			echo "  kernel2-recovery.xImage, rootfs2-recovery.squashfs  Zee's Recovery" ;; esac
+		case $kind in full|uboot)
+			echo "  u-boot-hiby_$m.bin         Zee's bootloader, with the partition table"
+			echo "  u-boot-hiby_$m-cloner.bin  the same, its partition table left blank" ;; esac
+		echo
+		echo "1. Put the player in fastboot: hold Volume down while powering it on. This"
+		echo "   needs Zee's bootloader (Advanced > Install fastboot in Zee's Recovery)."
+		echo "2. Connect it over USB and run, from this folder:"
+		echo "     Linux / macOS:  ./flash.sh"
+		echo "     Windows:        flash.bat   (fastboot.exe in this folder or on the PATH)"
+		case $kind in
+		full)
+			echo "   That flashes the system and Zee's Recovery; \"system\" or \"recovery\""
+			echo "   after it flashes only that part."
+			uboot_cmd="./flash.sh uboot (flash.bat uboot)"
+			;;
+		system) echo "   That flashes the system." ;;
+		recovery) echo "   That flashes Zee's Recovery." ;;
+		uboot)
+			echo "   That flashes the bootloader (u-boot-hiby_$m.bin)."
+			uboot_cmd="./flash.sh (flash.bat)"
+			;;
+		esac
+		echo "   The script checks the player is a $n before it writes anything."
+		if [ -n "${uboot_cmd:-}" ]; then
+			if [ "$kind" = uboot ]; then
+				echo "3. Careful: a bootloader write that fails leaves the player with"
+				echo "   nothing to boot."
+			else
+				echo "3. To update the bootloader itself: $uboot_cmd."
+				echo "   It is not part of the default: a write that fails there leaves the"
+				echo "   player with nothing to boot."
+			fi
+			echo "   It writes the partition table the image carries, the player's stock"
+			echo "   layout, over the player's. If the player's partitions are laid out"
+			echo "   otherwise, fastboot refuses it and nothing is written (only the name"
+			echo "   of the recovery root fs, \"rootfs\" or \"rootfs2\", may differ). To"
+			echo "   replace the player's layout on purpose, run"
+			echo "     fastboot oem allow-table-update"
+			echo "   right before it: that lets the next bootloader write change the"
+			echo "   table, once."
+			echo "   u-boot-hiby_$m-cloner.bin is the same bootloader with a blank"
+			echo "   partition table, for Ingenic's USB boot tool (cloner); flashed with"
+			echo "   fastboot (fastboot flash uboot u-boot-hiby_$m-cloner.bin) it keeps"
+			echo "   the player's table as it is. The flash scripts do not use it."
+		fi
+		echo
+		echo "Licences: sonix-legal-info-$VERSION.zip, released with this one."
+		echo
+		echo "fastboot is part of Android platform-tools:"
+		echo "https://developer.android.com/tools/releases/platform-tools"
+		case $kind in full|system|recovery)
+			echo "Flash each pair together: a kernel with its own root fs." ;; esac
+	} | sed 's/$/\r/' >"$3"
 }
 
 mkdir -p "$OUTDIR"
-made=()
+made=()		# players whose system was packaged (for HiBy's files)
+packaged=()
 skipped=()
 for model in "${MODELS[@]}"; do
 	case $model in r1) name=R1 ;; r3proii) name="R3 Pro II" ;; esac
-	k66=$HERE/output/$model/kernel-6.6
-	files=("$k66/kernel-system.xImage" "$k66/rootfs-system.squashfs"
-		"$HERE/output/$model/kernel2-recovery.xImage" "$HERE/output/$model/rootfs2-recovery.squashfs"
-		"$HERE/output/$model/u-boot-hiby_$model.bin")
-	# every missing image is reported, then the player is skipped: the others
-	# are still packaged
-	missing=0
-	for i in "${!files[@]}"; do
-		f=${files[$i]}
+	out=$HERE/output/$model
+	sys=("$out/kernel-6.6/kernel-system.xImage" "$out/kernel-6.6/rootfs-system.squashfs")
+	rec=("$out/kernel2-recovery.xImage" "$out/rootfs2-recovery.squashfs")
+	ub=("$out/u-boot-hiby_$model.bin" "$out/u-boot-hiby_$model-cloner.bin")
+
+	# every missing image is reported once; a package missing one is skipped,
+	# the others are still made
+	declare -A bad=()
+	for f in "${sys[@]}" "${rec[@]}" "${ub[@]}"; do
 		[ ! -f "$f" ] || continue
-		case $i in
-		0|1) how="./pack_firmware.sh $model" ;;
-		2|3) how="./build_recovery.sh $model" ;;
-		4) how="./build_uboot.sh $model" ;;
+		case $f in
+		*system*) how="./pack_firmware.sh $model"; bad[system]=1 ;;
+		*recovery*) how="./build_recovery.sh $model"; bad[recovery]=1 ;;
+		*) how="./build_uboot.sh $model"; bad[uboot]=1 ;;
 		esac
 		echo "warning: [$model] no ${f#"$HERE"/}: run $how" >&2
-		missing=1
 	done
-	# the bootloader has to carry the partition table (an image from before
-	# the -cloner rename has it blank)
-	if [ $missing = 0 ] && [ "$(dd if="${files[4]}" bs=4 skip=$((0x5800 / 4)) count=1 status=none)" != nand ]; then
-		echo "warning: [$model] ${files[4]#"$HERE"/} has no partition table: run ./build_uboot.sh $model" >&2
-		missing=1
-	fi
-	if [ $missing = 1 ]; then
-		echo "warning: [$model] skipped" >&2
-		skipped+=("$model")
-		continue
+	# the bootloader has to carry the partition table, the -cloner one not
+	if [ -z "${bad[uboot]:-}" ]; then
+		if [ "$(dd if="${ub[0]}" bs=4 skip=$((0x5800 / 4)) count=1 status=none)" != nand ]; then
+			echo "warning: [$model] ${ub[0]#"$HERE"/} has no partition table: run ./build_uboot.sh $model" >&2
+			bad[uboot]=1
+		elif [ -n "$(dd if="${ub[1]}" bs=1 skip=$((0x5800)) count=1024 status=none | tr -d '\377' | head -c 1)" ]; then
+			echo "warning: [$model] ${ub[1]#"$HERE"/} has a partition table: run ./build_uboot.sh $model" >&2
+			bad[uboot]=1
+		fi
 	fi
 
-	dir=sonix-$model-$VERSION
-	stage=$HERE/build/release/$dir
-	rm -rf "$stage"
-	mkdir -p "$stage"
-	cp "${files[@]}" "$stage/"
-	write_flash_sh "$model" "$name" "$stage/flash.sh"
-	write_flash_bat "$model" "$name" "$stage/flash.bat"
-	write_readme "$model" "$name" "$stage/README.txt"
+	for kind in full system recovery uboot; do
+		case $kind in
+		full) files=("${sys[@]}" "${rec[@]}" "${ub[@]}"); [ ${#bad[@]} = 0 ] || files=() ;;
+		system) files=("${sys[@]}"); [ -z "${bad[system]:-}" ] || files=() ;;
+		recovery) files=("${rec[@]}"); [ -z "${bad[recovery]:-}" ] || files=() ;;
+		uboot) files=("${ub[@]}"); [ -z "${bad[uboot]:-}" ] || files=() ;;
+		esac
+		dir=$(kind_dir "$model" "$kind")
+		if [ ${#files[@]} = 0 ]; then
+			echo "warning: [$model] $dir.zip skipped" >&2
+			skipped+=("$dir")
+			continue
+		fi
+		stage=$HERE/build/release/$dir
+		rm -rf "$stage"
+		mkdir -p "$stage"
+		cp "${files[@]}" "$stage/"
+		write_flash_sh "$model" "$name" "$stage/flash.sh" "$kind"
+		write_flash_bat "$model" "$name" "$stage/flash.bat" "$kind"
+		write_readme "$model" "$name" "$stage/README.txt" "$kind"
 
-	zip=$OUTDIR/$dir.zip
-	rm -f "$zip"
-	(cd "$HERE/build/release" && zip -q -r -X "$zip" "$dir")
-	echo "-> ${zip#"$HERE"/} ($(stat -c %s "$zip") bytes)"
-	made+=("$model")
+		zip=$OUTDIR/$dir.zip
+		rm -f "$zip"
+		(cd "$HERE/build/release" && zip -q -r -X "$zip" "$dir")
+		echo "-> ${zip#"$HERE"/} ($(stat -c %s "$zip") bytes)"
+		packaged+=("$dir")
+	done
+	[ -n "${bad[system]:-}" ] || made+=("$model")
+	unset bad
 done
 
 # --- legal-info ------------------------------------------------------------
@@ -545,7 +643,7 @@ EOF
 fi
 
 echo
-echo "packaged: ${made[*]:-none}"
+echo "packaged: ${packaged[*]:-none}"
 if [ ${#skipped[@]} -gt 0 ]; then
 	echo "SKIPPED (images missing, see the warnings above): ${skipped[*]}" >&2
 	exit 1

@@ -68,19 +68,30 @@ scripts take `r3proii` too, and `--no-reboot` to stay in fastboot.
 
 ## Release zips
 
-One zip per player with everything fastboot writes, the system and the
-recovery, and the scripts that flash it (Linux/macOS and Windows):
+Per player, a zip with everything fastboot writes, and one each for the
+system, the recovery and the bootloader, with the scripts that flash them
+(Linux/macOS and Windows):
 
 ```
-./package_release.sh           # output/release/sonix-<model>-<version>.zip, r1 and r3proii
+./package_release.sh           # output/release/, r1 and r3proii:
+                               #   sonix-<model>-<version>.zip           everything
+                               #   sonix-<model>-system-<version>.zip    kernel, rootfs
+                               #   sonix-<model>-recovery-<version>.zip  kernel2, rootfs2
+                               #   sonix-<model>-uboot-<version>.zip     both U-Boot images
 ```
 
-Each holds `kernel-system.xImage`, `rootfs-system.squashfs`,
-`kernel2-recovery.xImage`, `rootfs2-recovery.squashfs`, `flash.sh`,
-`flash.bat` and a `README.txt`. Run `pack_firmware.sh` and
-`build_recovery.sh` first. The flash scripts take `system` or `recovery` to
-flash only that pair, and check fastboot's `product` (`hiby_r1`,
-`hiby_r3proii`) before writing, so a zip cannot go to the other player.
+The full zip holds `kernel-system.xImage`, `rootfs-system.squashfs`,
+`kernel2-recovery.xImage`, `rootfs2-recovery.squashfs`,
+`u-boot-hiby_<model>.bin`, `u-boot-hiby_<model>-cloner.bin`, `flash.sh`,
+`flash.bat` and a `README.txt`; the others hold their part of it, with the
+same scripts and README cut to it. Run `pack_firmware.sh`,
+`build_recovery.sh` and `build_uboot.sh` first: a zip whose images are
+missing is skipped, the others are still made. The full zip's flash scripts
+flash the system and recovery, or `system`, `recovery` or `uboot` only; a
+part's zip flashes that part. They check fastboot's `product` (`hiby_r1`,
+`hiby_r3proii`) before writing, so a zip cannot go to the other player. The
+`-cloner` image (blank partition table, for Ingenic's USB boot tool) is never
+flashed by them.
 
 `--legal-info` also writes `sonix-legal-info-<version>.zip`: Buildroot's
 `legal-info` for both root fs (packages, versions, licence texts, no
