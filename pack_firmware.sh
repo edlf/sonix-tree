@@ -75,6 +75,9 @@ mkdir -p "$STAGE"
 # the packer's own folder, minus anything a previous run left behind
 rsync -a --delete --exclude=temp/ --exclude=squashfs-root/ --exclude='*.upt' \
 	--exclude=rootfs_original.squashfs --exclude='extract-*/' "$PACKER_SRC/" "$STAGE/"
+# the packer runs ../tools/check-release-version.sh, from beside its own folder
+mkdir -p "$STAGE/../tools"
+cp "$PACKER_SRC/../tools/check-release-version.sh" "$STAGE/../tools/"
 tar -xf "$BASE_ROOTFS" -C "$STAGE" --strip-components=3 "${PLAYER_BINS[@]/#/./usr/bin/}"
 echo "player: from output/rootfs/rootfs.tar"
 # Only the models packed here get a stock firmware and a kernel (left from an
