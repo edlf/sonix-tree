@@ -28,7 +28,7 @@ define SONIX_DMRD_CONFIG_H
 // written by sonix-dmrd.mk, in place of configure's
 #define HAVE_LIBUPNP 1
 #define HAVE_SONIX 1
-#define SONIX_READY_FILE "/data/dlna_result.txt"
+#define SONIX_READY_FILE "/tmp/dlna_result.txt"
 #define PACKAGE_NAME "gmediarender"
 #define PACKAGE_STRING "gmediarender 0.3.1-sonix"
 #define PACKAGE_VERSION "0.3.1-sonix"

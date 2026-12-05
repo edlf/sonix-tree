@@ -11,6 +11,6 @@ config BR2_PACKAGE_SONIX_DMRD
 	  tree (sonix-player/tools/system-programs/gmrender).
 
 	  Started by the player as `dmrd -f <name>`; writes
-	  /data/dlna_result.txt once up, as HiBy's dmrd did.
+	  /tmp/dlna_result.txt once up (HiBy's dmrd used /data).
 
 	  https://github.com/hzeller/gmrender-resurrect

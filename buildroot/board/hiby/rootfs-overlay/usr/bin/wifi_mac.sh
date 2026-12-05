@@ -1,15 +1,21 @@
 #!/bin/sh
 #
 # wifi_mac.sh [IFACE] -- gives the Wi-Fi interface (wlan0) its address, the
-# same one at every start: the one in /usr/data/macaddr.txt, or, the first
-# time, a random locally administered one, kept there. Neither player has a
-# burned-in address (no "mac" partition). Also writes the default
+# same one at every start. Neither player has a burned-in address (no "mac"
+# partition), so it is worked out from the SoC's eFuse CHIP_ID the way HiBy's
+# own init scripts did: d0:31:10 and the chip ID's first three bytes. Nothing
+# is written down for it, and a unit that ran the stock firmware keeps the
+# address it had there.
+#
+# Only when the chip ID cannot be read does it fall back to an address kept in
+# /usr/data/macaddr.txt (made random the first time). Also writes the default
 # wpa_supplicant configuration on /usr/data when there is none.
 #
 # Run by wlbt-wifi once the interface is there (through aic_radio.sh on the
 # R1's AIC8800).
 
 IFACE=${1:-wlan0}
+CHIPID=/proc/jz/efuse/efuse_chip_id
 MACFILE=/usr/data/macaddr.txt
 WPA_CONF=/usr/data/wpa_supplicant.conf
 
@@ -24,7 +30,11 @@ normalize() {
 }
 
 mac=
-[ -r $MACFILE ] && mac=$(normalize "$(cat $MACFILE)")
+if [ -r $CHIPID ]; then
+	id=$(sed 's/^[^:]*://' $CHIPID | tr -cd '0-9a-f')
+	[ ${#id} -ge 6 ] && mac=$(normalize "d03110$(printf '%s' "$id" | cut -c1-6)")
+fi
+[ -z "$mac" ] && [ -r $MACFILE ] && mac=$(normalize "$(cat $MACFILE)")
 if [ -z "$mac" ]; then
 	# 02:...: locally administered, unicast.
 	rnd=$(tr -d '\r\n-' </proc/sys/kernel/random/uuid | cut -c1-10)
