@@ -9,9 +9,9 @@
 #
 # The root fs is output/rootfs/rootfs.tar, from ./build_rootfs.sh (Buildroot).
 # The packer copies onto it the few files of the stock firmware that are
-# HiBy's and have no source (its STOCK_FILES: radio firmware, the Wi-Fi
-# transfer page, the R3 Pro II's HBC3000 configuration); nothing else of the
-# stock firmware goes into the image.
+# HiBy's and have no source (its STOCK_FILES: the radios' firmware and nvram
+# files; and the R3 Pro II's HBC3000 configuration, read out of the stock
+# sa_sound_hbc3000.ko); nothing else of the stock firmware goes into the image.
 #
 # sonix_player, sonix_launch and sonix_logo come with the root fs: Buildroot
 # builds them (buildroot/package/sonix-player) and they are taken out of

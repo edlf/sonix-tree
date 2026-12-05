@@ -79,7 +79,7 @@ BR2_PACKAGE_SONIX_BT_UART_SETUP=y
 # The Broadcom module's Wi-Fi firmware from linux-firmware, not HiBy's: it does
 # WPA3 (SAE) in the chip (package/sonix-bcm43430-firmware). The nvram files,
 # the BCM Bluetooth patches and the AIC8800's firmware are not in linux-firmware
-# and still come from the stock firmware (the packer's STOCK_KEPT).
+# and still come from the stock firmware (the packer's STOCK_FILES).
 BR2_PACKAGE_SONIX_BCM43430_FIRMWARE=y
 BR2_PACKAGE_WPA_SUPPLICANT=y
 BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
