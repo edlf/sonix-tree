@@ -1,0 +1,11 @@
+config BR2_PACKAGE_SONIX_BCM43430_FIRMWARE
+	bool "sonix-bcm43430-firmware"
+	help
+	  The BCM43430 / CYW43438 Wi-Fi firmware and its CLM blob from
+	  linux-firmware (cypress/cyfmac43430-sdio.*), for the R1 and the
+	  R3 Pro II with the Broadcom module. Only those two files, not the
+	  whole Cypress set that BR2_PACKAGE_LINUX_FIRMWARE_CYPRESS_CYW43XXX
+	  installs: the root fs partition has no room to spare.
+
+	  Unlike HiBy's blob, this firmware does WPA3 (SAE) itself.
+	  The board's nvram files stay HiBy's (wlbt-wifi).
