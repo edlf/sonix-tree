@@ -81,6 +81,23 @@ Each holds `kernel-system.xImage`, `rootfs-system.squashfs`,
 flash only that pair, and check fastboot's `product` (`hiby_r1`,
 `hiby_r3proii`) before writing, so a zip cannot go to the other player.
 
+Every run also writes `sonix-legal-info-<version>.zip`: Buildroot's
+`legal-info` for both root fs (packages, versions, licence texts, no
+sources), with the Linux and U-Boot licences. `--sources` adds:
+
+```
+./package_release.sh --sources # + sonix-sources-<version>/, sonix-hiby-files-<version>.zip
+```
+
+- `sonix-sources-<version>/`, a folder of source archives: sonix-tree and each submodule as
+  `git archive`s (tracked files, uncommitted changes included), the
+  Buildroot release, and every third-party source `legal-info` collects
+  (target and host). Buildroot's own copies of the local packages are left
+  out: they hold build output and the generated streaming-keys header.
+- `sonix-hiby-files-<version>.zip`: the stock firmware's files the images
+  carry (`STOCK_FILES` and `hbc3000.fw`), per player, taken from the
+  packaged system root fs.
+
 ## Zee's Recovery on the player
 
 On the player the app is `/usr/bin/zees_recovery`, its data is in

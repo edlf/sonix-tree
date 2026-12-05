@@ -2,3 +2,5 @@
 # sha512sums), acme.com publishes no checksums of its own.
 sha256  99c09f47da326b1e7b5295c45549d2b65534dce27c44812cf7eef1441681a397  thttpd-2.29.tar.gz
 sha512  e02ed5b889eb3c875d56503093777c542316165a8df2d83e539337fb0759b6d9728fd484123dd903af57b06c97fe339055b816cca64778b7369b94020bd61ab6  thttpd-2.29.tar.gz
+# The licence: the comment at the top of thttpd.c (legal-info checks it).
+sha256  be059e6b8219d5bb5480fa6a2864bbb34892f56951d03d08b356bc1fa8c81a01  thttpd.c
