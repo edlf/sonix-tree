@@ -9,7 +9,7 @@
 #   ./package_release.sh --sources ...   also the sources, and HiBy's files
 #                                        (and the licences zip)
 #
-# output/release/, each zip holding a folder of its own name:
+# output/release/, the files at the top of each zip (no folder):
 #   sonix-<model>-<version>.zip           everything below
 #   sonix-<model>-system-<version>.zip    the system
 #   sonix-<model>-recovery-<version>.zip  Zee's Recovery
@@ -429,7 +429,7 @@ for model in "${MODELS[@]}"; do
 
 		zip=$OUTDIR/$dir.zip
 		rm -f "$zip"
-		(cd "$HERE/build/release" && zip -q -r -X "$zip" "$dir")
+		(cd "$stage" && zip -q -r -X -D "$zip" .)
 		echo "-> ${zip#"$HERE"/} ($(stat -c %s "$zip") bytes)"
 		packaged+=("$dir")
 	done
