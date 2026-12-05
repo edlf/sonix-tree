@@ -19,7 +19,9 @@
 #
 # The images come from ./pack_firmware.sh (output/<model>/kernel-6.6/),
 # ./build_recovery.sh and ./build_uboot.sh (output/<model>/); build them
-# first. <version> is
+# first. A player with an image missing is skipped, with a warning naming the
+# script to run: the others are still packaged, and the script ends with the
+# list of skipped players and exit status 1. <version> is
 # sonix-tree's `git describe`.
 #
 # The flash scripts need fastboot (Android platform-tools) and the player in
@@ -234,19 +236,33 @@ EOF
 }
 
 mkdir -p "$OUTDIR"
+made=()
+skipped=()
 for model in "${MODELS[@]}"; do
 	case $model in r1) name=R1 ;; r3proii) name="R3 Pro II" ;; esac
 	k66=$HERE/output/$model/kernel-6.6
 	files=("$k66/kernel-system.xImage" "$k66/rootfs-system.squashfs"
 		"$HERE/output/$model/kernel2-recovery.xImage" "$HERE/output/$model/rootfs2-recovery.squashfs"
 		"$HERE/output/$model/u-boot-hiby_$model.bin")
-	for f in "${files[@]:0:2}"; do
-		[ -f "$f" ] || die "[$model] no ${f#"$HERE"/}: run ./pack_firmware.sh"
+	# every missing image is reported, then the player is skipped: the others
+	# are still packaged
+	missing=0
+	for i in "${!files[@]}"; do
+		f=${files[$i]}
+		[ ! -f "$f" ] || continue
+		case $i in
+		0|1) how="./pack_firmware.sh $model" ;;
+		2|3) how="./build_recovery.sh $model" ;;
+		4) how="./build_uboot.sh $model" ;;
+		esac
+		echo "warning: [$model] no ${f#"$HERE"/}: run $how" >&2
+		missing=1
 	done
-	for f in "${files[@]:2:2}"; do
-		[ -f "$f" ] || die "[$model] no ${f#"$HERE"/}: run ./build_recovery.sh $model"
-	done
-	[ -f "${files[4]}" ] || die "[$model] no ${files[4]#"$HERE"/}: run ./build_uboot.sh $model"
+	if [ $missing = 1 ]; then
+		echo "warning: [$model] skipped" >&2
+		skipped+=("$model")
+		continue
+	fi
 
 	dir=sonix-$model-$VERSION
 	stage=$HERE/build/release/$dir
@@ -261,4 +277,12 @@ for model in "${MODELS[@]}"; do
 	rm -f "$zip"
 	(cd "$HERE/build/release" && zip -q -r -X "$zip" "$dir")
 	echo "-> ${zip#"$HERE"/} ($(stat -c %s "$zip") bytes)"
+	made+=("$model")
 done
+
+echo
+echo "packaged: ${made[*]:-none}"
+if [ ${#skipped[@]} -gt 0 ]; then
+	echo "SKIPPED (images missing, see the warnings above): ${skipped[*]}" >&2
+	exit 1
+fi
