@@ -4,7 +4,9 @@
 #
 #   ./package_release.sh                 r1 and r3proii
 #   ./package_release.sh r3proii         only the ones named
+#   ./package_release.sh --legal-info ...  also the licences zip (below)
 #   ./package_release.sh --sources ...   also the sources, and HiBy's files
+#                                        (and the licences zip)
 #
 # output/release/sonix-<model>-<version>.zip, holding sonix-<model>-<version>/:
 #   kernel-system.xImage       the system: the 6.6 kernel   -> kernel
@@ -30,7 +32,7 @@
 # list of skipped players and exit status 1. <version> is
 # sonix-tree's `git describe`.
 #
-# Every run also makes output/release/sonix-legal-info-<version>.zip: what
+# --legal-info also makes output/release/sonix-legal-info-<version>.zip: what
 # Buildroot's legal-info says of the two root fs (./build_rootfs.sh legal-info
 # and ./build_rootfs.sh --recovery legal-info, run here): the packages, their
 # versions and licences and the licence texts, without the sources. With the
@@ -74,11 +76,13 @@ die() { echo "error: $*" >&2; exit 1; }
 
 MODELS=()
 SOURCES=0
+LEGAL=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 	-h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 	r1|r3proii) MODELS+=("$1") ;;
-	--sources) SOURCES=1 ;;
+	--sources) SOURCES=1 LEGAL=1 ;;
+	--legal-info) LEGAL=1 ;;
 	*) die "unknown argument: $1 (see --help)" ;;
 	esac
 	shift
@@ -339,15 +343,17 @@ done
 BR_OUT=$HERE/build/buildroot-out
 BR_REC_OUT=$HERE/build/buildroot-recovery-out
 
-echo
-echo "=== legal-info (firmware root fs)"
-"$HERE/build_rootfs.sh" legal-info >"$HERE/build/legal-info.log" 2>&1 ||
-	die "./build_rootfs.sh legal-info failed: see build/legal-info.log"
-echo "=== legal-info (recovery root fs)"
-"$HERE/build_rootfs.sh" --recovery legal-info >"$HERE/build/legal-info-recovery.log" 2>&1 ||
-	die "./build_rootfs.sh --recovery legal-info failed: see build/legal-info-recovery.log"
-grep -h '^WARNING\|^ERROR' "$HERE/build/legal-info.log" "$HERE/build/legal-info-recovery.log" |
-	grep -v 'Buildroot source code has not been saved\|no hash file for' | sort -u | sed 's/^/legal-info: /' >&2 || true
+if [ $LEGAL = 1 ]; then
+	echo
+	echo "=== legal-info (firmware root fs)"
+	"$HERE/build_rootfs.sh" legal-info >"$HERE/build/legal-info.log" 2>&1 ||
+		die "./build_rootfs.sh legal-info failed: see build/legal-info.log"
+	echo "=== legal-info (recovery root fs)"
+	"$HERE/build_rootfs.sh" --recovery legal-info >"$HERE/build/legal-info-recovery.log" 2>&1 ||
+		die "./build_rootfs.sh --recovery legal-info failed: see build/legal-info-recovery.log"
+	grep -h '^WARNING\|^ERROR' "$HERE/build/legal-info.log" "$HERE/build/legal-info-recovery.log" |
+		grep -v 'Buildroot source code has not been saved\|no hash file for' | sort -u | sed 's/^/legal-info: /' >&2 || true
+fi
 
 # copy_legal_info SRC DEST: legal-info without the sources
 copy_legal_info() {
@@ -383,22 +389,24 @@ The sources of all of it are released as sonix-sources-$VERSION/.
 EOF
 }
 
-legal=sonix-legal-info-$VERSION
-lstage=$HERE/build/release/$legal
-rm -rf "$lstage"
-mkdir -p "$lstage/linux/LICENSES/preferred" "$lstage/linux/LICENSES/exceptions" "$lstage/u-boot" "$lstage/sonix-tree"
-copy_legal_info "$BR_OUT/legal-info" "$lstage/buildroot-firmware"
-copy_legal_info "$BR_REC_OUT/legal-info" "$lstage/buildroot-recovery"
-cp "$HERE/kernel/COPYING" "$lstage/linux/"
-cp "$HERE/kernel/LICENSES/preferred/GPL-2.0" "$lstage/linux/LICENSES/preferred/"
-cp "$HERE/kernel/LICENSES/exceptions/Linux-syscall-note" "$lstage/linux/LICENSES/exceptions/"
-cp -a "$HERE/uboot/Licenses" "$lstage/u-boot/"
-cp "$HERE/LICENSE.md" "$lstage/sonix-tree/"
-write_legal_readme "$lstage/README.txt"
-zip=$OUTDIR/$legal.zip
-rm -f "$zip"
-(cd "$HERE/build/release" && zip -q -r -X "$zip" "$legal")
-echo "-> ${zip#"$HERE"/} ($(stat -c %s "$zip") bytes)"
+if [ $LEGAL = 1 ]; then
+	legal=sonix-legal-info-$VERSION
+	lstage=$HERE/build/release/$legal
+	rm -rf "$lstage"
+	mkdir -p "$lstage/linux/LICENSES/preferred" "$lstage/linux/LICENSES/exceptions" "$lstage/u-boot" "$lstage/sonix-tree"
+	copy_legal_info "$BR_OUT/legal-info" "$lstage/buildroot-firmware"
+	copy_legal_info "$BR_REC_OUT/legal-info" "$lstage/buildroot-recovery"
+	cp "$HERE/kernel/COPYING" "$lstage/linux/"
+	cp "$HERE/kernel/LICENSES/preferred/GPL-2.0" "$lstage/linux/LICENSES/preferred/"
+	cp "$HERE/kernel/LICENSES/exceptions/Linux-syscall-note" "$lstage/linux/LICENSES/exceptions/"
+	cp -a "$HERE/uboot/Licenses" "$lstage/u-boot/"
+	cp "$HERE/LICENSE.md" "$lstage/sonix-tree/"
+	write_legal_readme "$lstage/README.txt"
+	zip=$OUTDIR/$legal.zip
+	rm -f "$zip"
+	(cd "$HERE/build/release" && zip -q -r -X "$zip" "$legal")
+	echo "-> ${zip#"$HERE"/} ($(stat -c %s "$zip") bytes)"
+fi
 
 # --- sources ---------------------------------------------------------------
 # copy_sources SRC DEST: legal-info whole, as hard links, without the local

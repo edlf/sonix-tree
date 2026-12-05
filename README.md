@@ -82,12 +82,13 @@ Each holds `kernel-system.xImage`, `rootfs-system.squashfs`,
 flash only that pair, and check fastboot's `product` (`hiby_r1`,
 `hiby_r3proii`) before writing, so a zip cannot go to the other player.
 
-Every run also writes `sonix-legal-info-<version>.zip`: Buildroot's
+`--legal-info` also writes `sonix-legal-info-<version>.zip`: Buildroot's
 `legal-info` for both root fs (packages, versions, licence texts, no
-sources), with the Linux and U-Boot licences. `--sources` adds:
+sources), with the Linux and U-Boot licences. `--sources` adds that zip and:
 
 ```
-./package_release.sh --sources # + sonix-sources-<version>/, sonix-hiby-files-<version>.zip
+./package_release.sh --legal-info  # + sonix-legal-info-<version>.zip
+./package_release.sh --sources     # + that, sonix-sources-<version>/, sonix-hiby-files-<version>.zip
 ```
 
 - `sonix-sources-<version>/`, a folder of source archives: sonix-tree and each submodule as
