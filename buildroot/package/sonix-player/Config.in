@@ -11,6 +11,7 @@ config BR2_PACKAGE_SONIX_PLAYER
 	select BR2_PACKAGE_FDK_AAC
 	select BR2_PACKAGE_LIBSNDFILE
 	select BR2_PACKAGE_ZLIB
+	select BR2_PACKAGE_SQLITE
 	select BR2_PACKAGE_SONIX_LVGL
 	help
 	  Sonix Player, with sonix_launch and sonix_logo, built from

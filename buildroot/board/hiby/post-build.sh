@@ -56,5 +56,8 @@ rm -f "$TARGET_DIR"/usr/sbin/mkfs.exfat "$TARGET_DIR"/usr/sbin/tune.exfat \
 #                 rules (src/system/device/tzrules.c)
 #   libevent      ntp's dependency; ntpdate does not link it
 #   aserver       alsa-lib's ALSA server
+#   sqlite3       SQLite's shell, 1.6 MB with its own copy of SQLite; the
+#                 player links libsqlite3
 rm -rf "$TARGET_DIR"/usr/lib/libstdc++.so* "$TARGET_DIR"/usr/share/zoneinfo \
-	"$TARGET_DIR"/usr/lib/libevent*.so* "$TARGET_DIR"/usr/bin/aserver
+	"$TARGET_DIR"/usr/lib/libevent*.so* "$TARGET_DIR"/usr/bin/aserver \
+	"$TARGET_DIR"/usr/bin/sqlite3
