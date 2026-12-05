@@ -39,7 +39,8 @@ Or step by step:
 ./build_kernel.sh                    # the 6.6 kernel and its module_driver/ (output/<model>/kernel-6.6/)
 ./build_rootfs.sh                    # the root fs and the player, with Buildroot (output/rootfs/)
 ./pack_firmware.sh                   # output/<model>/kernel-6.6/<model>.upt
-./build_uboot.sh                     # U-Boot (output/<model>/u-boot-hiby_<model>.zip)
+./build_uboot.sh                     # U-Boot: output/<model>/u-boot-hiby_<model>.bin (with the
+                                     # partition table), -cloner.bin (blank table), and both in .zip
 ```
 
 The packer still takes from HiBy's own firmware what has no source (the

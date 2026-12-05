@@ -11,8 +11,13 @@
 #   rootfs-system.squashfs     the system root fs           -> rootfs
 #   kernel2-recovery.xImage    Zee's Recovery: the kernel   -> kernel2
 #   rootfs2-recovery.squashfs  Zee's Recovery: its root fs  -> rootfs2
-#   u-boot-hiby_<model>.bin    Zee's bootloader (SPL + U-Boot, blank
-#                              partition table: the player keeps its own)
+#   u-boot-hiby_<model>.bin    Zee's bootloader (SPL + U-Boot, with the
+#                              partition table of partitions/<model>.txt,
+#                              which fastboot writes with it; refused if
+#                              the player's partitions are laid out
+#                              otherwise: only "rootfs"/"rootfs2" may differ,
+#                              unless "fastboot oem allow-table-update" came
+#                              first)
 #                                                           -> uboot
 #   flash.sh, flash.bat        flash the system and recovery, or "system" /
 #                              "recovery" / "uboot" only
@@ -93,8 +98,9 @@ write_flash_sh() { # MODEL NAME FILE
 #   ./flash.sh               the system and Zee's Recovery
 #   ./flash.sh system        only the system (kernel, rootfs)
 #   ./flash.sh recovery      only the recovery (kernel2, rootfs2)
-#   ./flash.sh uboot         only the bootloader (uboot); keeps the player's
-#                            partition table
+#   ./flash.sh uboot         only the bootloader (uboot), with its partition
+#                            table; refused if the player's partition sizes
+#                            differ from it
 #   ./flash.sh ... --no-reboot   stay in fastboot afterwards
 #
 # The player has to be in the fastboot of Zee's bootloader: hold Volume down
@@ -165,8 +171,9 @@ rem
 rem   flash.bat               the system and Zee's Recovery
 rem   flash.bat system        only the system (kernel, rootfs)
 rem   flash.bat recovery      only the recovery (kernel2, rootfs2)
-rem   flash.bat uboot         only the bootloader (uboot); keeps the player's
-rem                           partition table
+rem   flash.bat uboot         only the bootloader (uboot), with its partition
+rem                           table; refused if the player's partition sizes
+rem                           differ from it
 rem   flash.bat ... --no-reboot   stay in fastboot afterwards
 rem
 rem The player has to be in the fastboot of Zee's bootloader: hold Volume down
@@ -260,7 +267,14 @@ Sonix for the HiBy $2 ($VERSION)
    the player is a $2 before it writes anything.
 3. To update the bootloader itself: ./flash.sh uboot (flash.bat uboot).
    It is not part of the default: a write that fails there leaves the
-   player with nothing to boot. It keeps the player's partition table.
+   player with nothing to boot. It writes the partition table the image
+   carries, the player's stock layout, over the player's. If the player's
+   partitions are laid out otherwise, fastboot refuses it and nothing is
+   written (only the name of the recovery root fs, "rootfs" or "rootfs2",
+   may differ). To replace the player's layout on purpose, run
+     fastboot oem allow-table-update
+   right before it: that lets the next bootloader write change the table,
+   once.
 
 Licences: sonix-legal-info-$VERSION.zip, released with this one.
 
@@ -293,6 +307,12 @@ for model in "${MODELS[@]}"; do
 		echo "warning: [$model] no ${f#"$HERE"/}: run $how" >&2
 		missing=1
 	done
+	# the bootloader has to carry the partition table (an image from before
+	# the -cloner rename has it blank)
+	if [ $missing = 0 ] && [ "$(dd if="${files[4]}" bs=4 skip=$((0x5800 / 4)) count=1 status=none)" != nand ]; then
+		echo "warning: [$model] ${files[4]#"$HERE"/} has no partition table: run ./build_uboot.sh $model" >&2
+		missing=1
+	fi
 	if [ $missing = 1 ]; then
 		echo "warning: [$model] skipped" >&2
 		skipped+=("$model")
