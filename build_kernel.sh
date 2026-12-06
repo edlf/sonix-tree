@@ -6,6 +6,11 @@
 #   ./build_kernel.sh r1                 only the ones named
 #   ./build_kernel.sh --jobs 8 ...       parallel jobs (default: CPUs)
 #   ./build_kernel.sh --with-uboot       U-Boot too, through ./build_uboot.sh
+#   ./build_kernel.sh --battery-4v2      for a 4.20 V battery: never charged
+#                                        above 4.20 V (hiby_<model>-battery-
+#                                        4v2.dts, CONFIG_DT_HIBY_BATTERY_4V2);
+#                                        a 4.40 V battery's cap at 4.20 V is
+#                                        the player's setting instead
 #
 # output/<model>/kernel-6.6/
 #   xImage                     the kernel (a uImage, for the kernel or kernel2
@@ -16,6 +21,7 @@
 #   modules.builtin            names of the drivers built into the kernel
 #   module_driver/             the root fs's /module_driver for this kernel:
 #                              its scripts (kernel/module_drivers/
+#                              userspace/common/module_driver/, then
 #                              userspace/<model>/module_driver/) and its
 #                              modules. It replaces the stock folder whole:
 #                              the stock (4.4) modules cannot load on 6.6
@@ -40,11 +46,13 @@ ALL_MODELS=(r1 r3proii)
 
 JOBS=$(nproc)
 WITH_UBOOT=0
+BATTERY_4V2=0
 MODELS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--jobs) [ $# -ge 2 ] || { echo "--jobs needs a number" >&2; exit 2; }; JOBS=$2; shift ;;
 	--with-uboot) WITH_UBOOT=1 ;;
+	--battery-4v2) BATTERY_4V2=1 ;;
 	-h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 	r1|r3proii) MODELS+=("$1") ;;
 	*) echo "unknown argument: $1 (models: ${ALL_MODELS[*]})" >&2; exit 2 ;;
@@ -94,6 +102,7 @@ build_kernel() {
 	local model=$1 out=$OUTPUT/$1/kernel-6.6 obj=$BUILD/kernel66-$1
 	local log=$out/build-kernel.log
 	local mk=(make -C "$KSRC" O="$obj" ARCH=mips CROSS_COMPILE=mips-linux-gnu-)
+	local common=$KSRC/module_drivers/userspace/common/module_driver
 	local userspace=$KSRC/module_drivers/userspace/$model/module_driver
 	echo "[$model] kernel 6.6, $("$GCC" --version | head -1)"
 	[ -f "$KSRC/arch/mips/configs/hiby_${model}_defconfig" ] || die "no hiby_${model}_defconfig in kernel/"
@@ -102,6 +111,11 @@ build_kernel() {
 	mkdir -p "$obj" "$out"
 	: >"$log"
 	logged "$log" "${mk[@]}" "hiby_${model}_defconfig"
+	if [ "$BATTERY_4V2" = 1 ]; then
+		echo "  for a 4.20 V battery (hiby_${model}-battery-4v2.dts)"
+		logged "$log" "$KSRC/scripts/config" --file "$obj/.config" -e DT_HIBY_BATTERY_4V2
+		logged "$log" "${mk[@]}" olddefconfig
+	fi
 	logged "$log" "${mk[@]}" -j"$JOBS" xImage modules
 
 	local ximage=$obj/arch/mips/boot/zcompressed/xImage
@@ -144,7 +158,7 @@ build_kernel() {
 
 	# /module_driver for this kernel: the scripts, then the modules
 	rm -rf "$out/module_driver" && mkdir -p "$out/module_driver"
-	cp "$userspace"/* "$out/module_driver/"
+	cp "$common"/* "$userspace"/* "$out/module_driver/"
 	chmod 755 "$out/module_driver"/*.sh
 	[ -z "$(ls "$out/modules")" ] || cp "$out/modules"/*.ko "$out/module_driver/"
 

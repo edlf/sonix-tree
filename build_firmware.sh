@@ -4,6 +4,8 @@
 #
 #   ./build_firmware.sh                         everything below, in order
 #   ./build_firmware.sh --with-uboot            U-Boot too (step 1)
+#   ./build_firmware.sh --battery-4v2           for a 4.20 V battery
+#                                               (build_kernel.sh's)
 #   ./build_firmware.sh --skip-kernel           reuse the 6.6 kernels in
 #                                               output/<model>/kernel-6.6/
 #   ./build_firmware.sh --jobs 8                parallel jobs (default: CPUs)
@@ -38,7 +40,7 @@ KERNEL_ARGS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--skip-kernel) SKIP_KERNEL=1 ;;
-	--with-uboot) KERNEL_ARGS+=("$1") ;;
+	--with-uboot|--battery-4v2) KERNEL_ARGS+=("$1") ;;
 	--jobs) [ $# -ge 2 ] || die "--jobs needs a number"; JOBS=$2; shift ;;
 	-h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 	*) die "unknown option: $1 (see --help)" ;;
@@ -46,7 +48,7 @@ while [ $# -gt 0 ]; do
 	shift
 done
 [ "$SKIP_KERNEL" = 0 ] || [ ${#KERNEL_ARGS[@]} -eq 0 ] ||
-	die "--with-uboot builds in step 2, which --skip-kernel skips"
+	die "--with-uboot and --battery-4v2 build in step 1, which --skip-kernel skips"
 
 # the players with a stock firmware to start from
 MODELS=()
