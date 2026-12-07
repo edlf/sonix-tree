@@ -31,10 +31,9 @@
 # tree in build/kernel66-<model>, so the source stays clean. Packing a
 # firmware with this kernel is pack_firmware.sh's.
 #
-# Toolchain: the mips-linux-gnu-gcc on the PATH (Ubuntu's gcc-mips-linux-gnu,
-# GCC 12, is what the 6.6 kernel is built with), or the bin/ folder in
-# KERNEL66_TOOLCHAIN. Not the Ingenic SDK's GCC 7.2: the build folder is
-# shared, and kbuild would not see the compiler change.
+# Toolchain: the bin/ folder in KERNEL66_TOOLCHAIN, else mips-linux-gnu-gcc
+# on the PATH, else the GCC 13 that Buildroot builds for the root fs (see
+# mips_toolchain.sh). Not the Ingenic SDK's GCC 7.2.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -73,16 +72,8 @@ logged() {
 }
 
 # --- checks -------------------------------------------------------------------
-if [ -n "$KERNEL66_TOOLCHAIN" ]; then
-	[ -x "$KERNEL66_TOOLCHAIN/mips-linux-gnu-gcc" ] ||
-		die "no mips-linux-gnu-gcc in KERNEL66_TOOLCHAIN=$KERNEL66_TOOLCHAIN"
-	export PATH=$KERNEL66_TOOLCHAIN:$PATH
-fi
-GCC=$(command -v mips-linux-gnu-gcc) ||
-	die "no mips-linux-gnu-gcc on the PATH (apt install gcc-mips-linux-gnu, or set KERNEL66_TOOLCHAIN)"
-case "$("$GCC" --version | head -1)" in
-*Ingenic*) die "the mips-linux-gnu-gcc found ($GCC) is the Ingenic SDK's: take it off the PATH" ;;
-esac
+. "$HERE/mips_toolchain.sh"
+mips_toolchain KERNEL66_TOOLCHAIN
 [ -f "$KSRC/Makefile" ] && [ -d "$KSRC/module_drivers" ] || die "no 6.6 kernel in $KSRC"
 [ ! -f "$KSRC/.config" ] || die "$KSRC has a .config: the build is out of tree, run 'make mrproper' there first"
 command -v strings >/dev/null || die "strings (binutils) is needed"
@@ -101,7 +92,7 @@ kernel_partition_size() {
 build_kernel() {
 	local model=$1 out=$OUTPUT/$1/kernel-6.6 obj=$BUILD/kernel66-$1
 	local log=$out/build-kernel.log
-	local mk=(make -C "$KSRC" O="$obj" ARCH=mips CROSS_COMPILE=mips-linux-gnu-)
+	local mk=(make -C "$KSRC" O="$obj" ARCH=mips CROSS_COMPILE="$CROSS")
 	local common=$KSRC/module_drivers/userspace/common/module_driver
 	local userspace=$KSRC/module_drivers/userspace/$model/module_driver
 	echo "[$model] kernel 6.6, $("$GCC" --version | head -1)"

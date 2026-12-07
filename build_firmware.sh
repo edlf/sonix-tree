@@ -13,7 +13,8 @@
 # 1. build_kernel.sh <models>
 #                              the 6.6 kernel, its modules and its
 #                              module_driver/, into output/<model>/kernel-6.6/,
-#                              with the system GCC (mips-linux-gnu-gcc); with
+#                              with mips-linux-gnu-gcc, or Buildroot's GCC
+#                              (mips_toolchain.sh); with
 #                              --with-uboot also U-Boot (build_uboot.sh), into
 #                              output/<model>/
 # 2. build_rootfs.sh           the root fs with Buildroot, sonix_player,

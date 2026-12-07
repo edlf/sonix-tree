@@ -544,7 +544,7 @@ buildroot/    the Buildroot release the root fs are built with, and the
               (sonix-player, zees-recovery, sonix-bt-uart-setup) are in
               sonix-tree/.
 The kernel and U-Boot are built with the distribution's mips-linux-gnu-gcc
-(Ubuntu's gcc-mips-linux-gnu).
+where there is one, else with Buildroot's GCC (mips_toolchain.sh).
 EOF
 }
 
