@@ -1,6 +1,6 @@
 #!/bin/bash
 # Packs the Sonix Player firmware (.upt) with the 6.6 kernel, from what
-# build_kernel.sh left in output/<model>/kernel-6.6/:
+# build_kernel.sh left in output/<model>/:
 #
 #   ./build_kernel.sh                   (first)
 #   ./build_rootfs.sh                   (first)
@@ -17,7 +17,7 @@
 # builds them (buildroot/package/sonix-player) and they are taken out of
 # rootfs.tar for the packer.
 #
-# output/<model>/kernel-6.6/
+# output/<model>/
 #   <model>.upt                the firmware
 #   kernel-system.xImage,      the system's kernel and root fs as plain
 #   rootfs-system.squashfs     images, taken back out of that .upt (what
@@ -26,9 +26,9 @@
 # The packer is sonix-player/sonix-packer/sonix_firmware_packer.sh, run
 # unchanged from a copy of its folder in build/pack66/. What it is given:
 #
-#   kernel/xImage-<DIR>        output/<model>/kernel-6.6/xImage
+#   kernel/xImage-<DIR>        output/<model>/xImage
 #   assets/<DIR>/module_driver/
-#                              output/<model>/kernel-6.6/module_driver/: the
+#                              output/<model>/module_driver/: the
 #                              6.6 modules and their scripts
 #   <model>_original.upt       original_firmware/<model>(...).upt, as it is
 set -euo pipefail
@@ -89,7 +89,7 @@ mkdir -p "$STAGE/kernel"
 packed=()
 for entry in "${MODELS[@]}"; do
 	IFS='|' read -r model dir <<<"$entry"
-	k66=$OUTPUT/$model/kernel-6.6
+	k66=$OUTPUT/$model
 	shopt -s nullglob
 	stock=("$HERE/original_firmware/$model("*").upt" "$HERE/original_firmware/$model.upt")
 	shopt -u nullglob
@@ -99,7 +99,7 @@ for entry in "${MODELS[@]}"; do
 		continue
 	fi
 	[ -f "$k66/xImage" ] && [ -f "$k66/module_driver/driver_default_init_script.sh" ] ||
-		die "[$model] no 6.6 kernel in output/$model/kernel-6.6: run ./build_kernel.sh $model"
+		die "[$model] no 6.6 kernel in output/$model: run ./build_kernel.sh $model"
 	echo "[$model] stock firmware: $(basename "${stock[0]}")"
 	cp "${stock[0]}" "$STAGE/${model}_original.upt"
 	cp "$k66/xImage" "$STAGE/kernel/xImage-$dir"
@@ -107,7 +107,7 @@ for entry in "${MODELS[@]}"; do
 	md=$STAGE/assets/$dir/module_driver
 	rm -rf "$md" && mkdir -p "$md"
 	cp -a "$k66/module_driver/." "$md/"
-	echo "[$model] kernel output/$model/kernel-6.6/xImage, module_driver/: $(ls "$k66/module_driver" | tr '\n' ' ')"
+	echo "[$model] kernel output/$model/xImage, module_driver/: $(ls "$k66/module_driver" | tr '\n' ' ')"
 	packed+=("$model")
 done
 [ ${#packed[@]} -gt 0 ] || die "nothing to pack: no stock firmware in original_firmware/"
@@ -129,17 +129,17 @@ extract_image() { # extract_image DIR IMG_NAME OUT
 }
 
 for model in "${packed[@]}"; do
-	k66=$OUTPUT/$model/kernel-6.6
+	k66=$OUTPUT/$model
 	[ -s "$STAGE/$model.upt" ] || die "the packer wrote no $model.upt"
 	mv "$STAGE/$model.upt" "$k66/$model.upt"
-	echo "-> output/$model/kernel-6.6/$model.upt ($(stat -c %s "$k66/$model.upt") bytes)"
+	echo "-> output/$model/$model.upt ($(stat -c %s "$k66/$model.upt") bytes)"
 	x=$STAGE/extract-$model
 	rm -rf "$x"
-	7z x -y -o"$x" "$k66/$model.upt" >/dev/null || die "cannot open output/$model/kernel-6.6/$model.upt"
+	7z x -y -o"$x" "$k66/$model.upt" >/dev/null || die "cannot open output/$model/$model.upt"
 	d=$(ls -d "$x"/ota_v* | head -1)
 	extract_image "$d" xImage "$k66/kernel-system.xImage"
 	extract_image "$d" rootfs.squashfs "$k66/rootfs-system.squashfs"
-	cmp -s "$k66/kernel-system.xImage" "$k66/xImage" || die "[$model] the packed kernel is not output/$model/kernel-6.6/xImage"
+	cmp -s "$k66/kernel-system.xImage" "$k66/xImage" || die "[$model] the packed kernel is not output/$model/xImage"
 	rm -rf "$x"
-	echo "-> output/$model/kernel-6.6/kernel-system.xImage, rootfs-system.squashfs"
+	echo "-> output/$model/kernel-system.xImage, rootfs-system.squashfs"
 done

@@ -2,7 +2,7 @@
 # Packs Zee's Recovery for a player: kernel2 (the 6.6 kernel) and rootfs2 (the
 # recovery's own Buildroot root fs). Nothing comes from HiBy's firmware.
 #
-#   ./build_kernel.sh r1                 the kernel: output/r1/kernel-6.6/xImage
+#   ./build_kernel.sh r1                 the kernel: output/r1/xImage
 #   ./build_rootfs.sh --recovery         the root fs and the app:
 #                                        output/recovery-rootfs/
 #   ./pack_recovery.sh r1                -> output/r1/kernel2-recovery.xImage
@@ -45,7 +45,7 @@ case $MODEL in r1|r3proii) ;; *) die "unknown model: $MODEL" ;; esac
 BASE=$HERE/output/recovery-rootfs
 TAR=$BASE/rootfs.tar
 APP=$BASE/zees_recovery-$MODEL
-XIMAGE=$HERE/output/$MODEL/kernel-6.6/xImage
+XIMAGE=$HERE/output/$MODEL/xImage
 STAGE=$HERE/build/recovery-$MODEL
 OUT=$HERE/output/$MODEL/rootfs2-recovery.squashfs
 KOUT=$HERE/output/$MODEL/kernel2-recovery.xImage

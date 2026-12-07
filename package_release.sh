@@ -36,7 +36,7 @@
 #                              "recovery" / "uboot" only
 #   README.txt                 how
 #
-# The images come from ./pack_firmware.sh (output/<model>/kernel-6.6/),
+# The images come from ./pack_firmware.sh (output/<model>/),
 # ./build_recovery.sh and ./build_uboot.sh (output/<model>/); build them
 # first. A missing image is reported with the script to run, and the zips
 # that need it (and the full one) are skipped: the others are still made,
@@ -379,7 +379,7 @@ skipped=()
 for model in "${MODELS[@]}"; do
 	case $model in r1) name=R1 ;; r3proii) name="R3 Pro II" ;; esac
 	out=$HERE/output/$model
-	sys=("$out/kernel-6.6/kernel-system.xImage" "$out/kernel-6.6/rootfs-system.squashfs")
+	sys=("$out/kernel-system.xImage" "$out/rootfs-system.squashfs")
 	rec=("$out/kernel2-recovery.xImage" "$out/rootfs2-recovery.squashfs")
 	ub=("$out/u-boot-hiby_$model.bin" "$out/u-boot-hiby_$model-cloner.bin")
 
@@ -597,7 +597,7 @@ if [ $SOURCES = 1 ]; then
 	for model in "${made[@]}"; do
 		sq=$HERE/build/release/squashfs-$model
 		rm -rf "$sq"
-		unsquashfs -q -d "$sq" "$HERE/output/$model/kernel-6.6/rootfs-system.squashfs" lib/firmware >/dev/null
+		unsquashfs -q -d "$sq" "$HERE/output/$model/rootfs-system.squashfs" lib/firmware >/dev/null
 		n=0
 		for pattern in "${STOCK_FILES[@]}" lib/firmware/hbc3000.fw; do
 			for f in "$sq"/$pattern; do

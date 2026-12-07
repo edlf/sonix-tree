@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the 6.6 kernel of the HiBy players, and the module_driver/ folder
-# that goes with it, into output/<model>/kernel-6.6/:
+# that goes with it, into output/<model>/:
 #
 #   ./build_kernel.sh                    both players: r1 and r3proii
 #   ./build_kernel.sh r1                 only the ones named
@@ -12,7 +12,7 @@
 #                                        a 4.40 V battery's cap at 4.20 V is
 #                                        the player's setting instead
 #
-# output/<model>/kernel-6.6/
+# output/<model>/
 #   xImage                     the kernel (a uImage, for the kernel or kernel2
 #                              partition), the device tree built in
 #   System.map, config         its symbol table and configuration
@@ -90,7 +90,7 @@ kernel_partition_size() {
 
 # --- kernel -------------------------------------------------------------------
 build_kernel() {
-	local model=$1 out=$OUTPUT/$1/kernel-6.6 obj=$BUILD/kernel66-$1
+	local model=$1 out=$OUTPUT/$1 obj=$BUILD/kernel66-$1
 	local log=$out/build-kernel.log
 	local mk=(make -C "$KSRC" O="$obj" ARCH=mips CROSS_COMPILE="$CROSS")
 	local common=$KSRC/module_drivers/userspace/common/module_driver
@@ -163,4 +163,4 @@ done
 if [ "$WITH_UBOOT" = 1 ]; then
 	"$HERE/build_uboot.sh" --jobs "$JOBS" "${MODELS[@]}"
 fi
-echo "done: $(for m in "${MODELS[@]}"; do printf 'output/%s/kernel-6.6 ' "$m"; done)"
+echo "done: $(for m in "${MODELS[@]}"; do printf 'output/%s ' "$m"; done)"

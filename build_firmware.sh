@@ -7,12 +7,12 @@
 #   ./build_firmware.sh --battery-4v2           for a 4.20 V battery
 #                                               (build_kernel.sh's)
 #   ./build_firmware.sh --skip-kernel           reuse the 6.6 kernels in
-#                                               output/<model>/kernel-6.6/
+#                                               output/<model>/
 #   ./build_firmware.sh --jobs 8                parallel jobs (default: CPUs)
 #
 # 1. build_kernel.sh <models>
 #                              the 6.6 kernel, its modules and its
-#                              module_driver/, into output/<model>/kernel-6.6/,
+#                              module_driver/, into output/<model>/,
 #                              with mips-linux-gnu-gcc, or Buildroot's GCC
 #                              (mips_toolchain.sh); with
 #                              --with-uboot also U-Boot (build_uboot.sh), into
@@ -22,7 +22,7 @@
 #                              (buildroot/package/sonix-player); the first run
 #                              builds the toolchain and takes an hour or more
 # 3. pack_firmware.sh <models>
-#                              output/<model>/kernel-6.6/<model>.upt, plus
+#                              output/<model>/<model>.upt, plus
 #                              kernel-system.xImage and rootfs-system.squashfs
 #
 # Each step stops the script if it fails. The players are the ones that have
@@ -69,11 +69,11 @@ echo "players: ${MODELS[*]}"
 step "1/3 building the 6.6 kernel"
 if [ "$SKIP_KERNEL" = 1 ]; then
 	for model in "${MODELS[@]}"; do
-		[ -f "$HERE/output/$model/kernel-6.6/xImage" ] &&
-			[ -f "$HERE/output/$model/kernel-6.6/module_driver/driver_default_init_script.sh" ] ||
-			die "[$model] --skip-kernel, but there is no 6.6 kernel in output/$model/kernel-6.6/"
+		[ -f "$HERE/output/$model/xImage" ] &&
+			[ -f "$HERE/output/$model/module_driver/driver_default_init_script.sh" ] ||
+			die "[$model] --skip-kernel, but there is no 6.6 kernel in output/$model/"
 	done
-	echo "skipped (--skip-kernel): using the kernels in output/<model>/kernel-6.6/"
+	echo "skipped (--skip-kernel): using the kernels in output/<model>/"
 else
 	"$HERE/build_kernel.sh" --jobs "$JOBS" ${KERNEL_ARGS[@]+"${KERNEL_ARGS[@]}"} "${MODELS[@]}"
 fi
@@ -90,5 +90,5 @@ step "3/3 packing the firmware"
 
 echo
 for model in "${MODELS[@]}"; do
-	echo "done: output/$model/kernel-6.6/$model.upt"
+	echo "done: output/$model/$model.upt"
 done

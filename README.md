@@ -30,15 +30,15 @@ The 6.6 kernel, the root fs (Buildroot, with Sonix Player built in) and
 the `.upt` for both players, in one go:
 
 ```
-./build_firmware.sh                  # output/<model>/kernel-6.6/<model>.upt
+./build_firmware.sh                  # output/<model>/<model>.upt
 ```
 
 Or step by step:
 
 ```
-./build_kernel.sh                    # the 6.6 kernel and its module_driver/ (output/<model>/kernel-6.6/)
+./build_kernel.sh                    # the 6.6 kernel and its module_driver/ (output/<model>/)
 ./build_rootfs.sh                    # the root fs and the player, with Buildroot (output/rootfs/)
-./pack_firmware.sh                   # output/<model>/kernel-6.6/<model>.upt
+./pack_firmware.sh                   # output/<model>/<model>.upt
 ./build_uboot.sh                     # U-Boot: output/<model>/u-boot-hiby_<model>.bin (with the
                                      # partition table), -cloner.bin (blank table), and both in .zip
 ```
@@ -52,8 +52,8 @@ toolchain and takes an hour or more.
 Besides the `.upt` (install it from the card with the recovery),
 `pack_firmware.sh` leaves the system's two images, taken back out of that
 `.upt` so they always go together:
-`output/<model>/kernel-6.6/kernel-system.xImage` and
-`output/<model>/kernel-6.6/rootfs-system.squashfs`. To flash them with
+`output/<model>/kernel-system.xImage` and
+`output/<model>/rootfs-system.squashfs`. To flash them with
 fastboot instead:
 
 ```
