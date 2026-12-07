@@ -56,9 +56,15 @@ SONIX_PLAYER_MAKE_OPTS = \
 	PKG_CONFIG_TARGET="$(PKG_CONFIG_HOST_BINARY)" \
 	STREAMKEYS_KEY="$(SONIX_PLAYER_SITE)/streaming-keys.key"
 
+# The Wi-Fi transfer page only exists on a checkout that still has webcgi/
+# (the minimal branch has none): with it, sonix_webcgi is built and the page
+# installed; without it, neither, and whatever an earlier build left in the
+# target is taken out.
+SONIX_PLAYER_WEB = $(if $(wildcard $(SONIX_PLAYER_SITE)/webcgi),y)
+
 define SONIX_PLAYER_BUILD_CMDS
 	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) $(SONIX_PLAYER_MAKE_OPTS) \
-		sonix_player sonix_launch sonix_logo sonix_webcgi
+		sonix_player sonix_launch sonix_logo $(if $(SONIX_PLAYER_WEB),sonix_webcgi)
 endef
 
 # The Wi-Fi transfer page, served from /usr/share/web as it is (see "the
@@ -68,12 +74,8 @@ endef
 # server. hostname comes with the assets.
 SONIX_PLAYER_WEB_CGI = list sonix-list upload download create move delete
 
-define SONIX_PLAYER_INSTALL_TARGET_CMDS
-	$(INSTALL) -D -m 0755 $(@D)/sonix_player $(TARGET_DIR)/usr/bin/sonix_player
-	$(INSTALL) -D -m 0755 $(@D)/sonix_launch $(TARGET_DIR)/usr/bin/sonix_launch
-	$(INSTALL) -D -m 0755 $(@D)/sonix_logo $(TARGET_DIR)/usr/bin/sonix_logo
+define SONIX_PLAYER_INSTALL_WEB
 	$(INSTALL) -D -m 0755 $(@D)/sonix_webcgi $(TARGET_DIR)/usr/bin/sonix_webcgi
-	rm -rf $(TARGET_DIR)/usr/share/web
 	$(INSTALL) -D -m 0644 $(@D)/web/build/index.html $(TARGET_DIR)/usr/share/web/index.html
 	for n in $(SONIX_PLAYER_WEB_CGI); do \
 		ln -sfn /usr/bin/sonix_webcgi $(TARGET_DIR)/usr/share/web/$$n || exit 1; \
@@ -82,6 +84,15 @@ define SONIX_PLAYER_INSTALL_TARGET_CMDS
 	ln -sfn /usr/resource/sonix/fonts/default.otf $(TARGET_DIR)/usr/share/web/fonts/default.otf
 	ln -sfn /usr/resource/sonix/fonts/bold.otf $(TARGET_DIR)/usr/share/web/fonts/bold.otf
 	ln -sfn /tmp/sonix-web.json $(TARGET_DIR)/usr/share/web/config.json
+endef
+
+define SONIX_PLAYER_INSTALL_TARGET_CMDS
+	$(INSTALL) -D -m 0755 $(@D)/sonix_player $(TARGET_DIR)/usr/bin/sonix_player
+	$(INSTALL) -D -m 0755 $(@D)/sonix_launch $(TARGET_DIR)/usr/bin/sonix_launch
+	$(INSTALL) -D -m 0755 $(@D)/sonix_logo $(TARGET_DIR)/usr/bin/sonix_logo
+	rm -rf $(TARGET_DIR)/usr/share/web
+	rm -f $(TARGET_DIR)/usr/bin/sonix_webcgi
+	$(if $(SONIX_PLAYER_WEB),$(SONIX_PLAYER_INSTALL_WEB))
 endef
 
 # The unstripped player, for addr2line and gdb on a crash log.
