@@ -23,8 +23,9 @@
 #                              its scripts (kernel/module_drivers/
 #                              userspace/common/module_driver/, then
 #                              userspace/<model>/module_driver/) and its
-#                              modules. It replaces the stock folder whole:
-#                              the stock (4.4) modules cannot load on 6.6
+#                              modules, less those in NOT_SHIPPED. It
+#                              replaces the stock folder whole: the stock
+#                              (4.4) modules cannot load on 6.6
 #   build-kernel.log           the build log
 #
 # The kernel is built from kernel/ with hiby_<model>_defconfig, out of
@@ -38,6 +39,11 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 KSRC=$HERE/kernel
+
+# Modules built but left out of module_driver/, so not in the root fs: in
+# output/<model>/modules/ only, to copy to the player by hand. i2c-dev gives
+# user space the raw I2C buses (/dev/i2c-N); nothing on the player needs it.
+NOT_SHIPPED=(i2c-dev.ko)
 BUILD=$HERE/build
 OUTPUT=$HERE/output
 KERNEL66_TOOLCHAIN=${KERNEL66_TOOLCHAIN:-}
@@ -151,7 +157,10 @@ build_kernel() {
 	rm -rf "$out/module_driver" && mkdir -p "$out/module_driver"
 	cp "$common"/* "$userspace"/* "$out/module_driver/"
 	chmod 755 "$out/module_driver"/*.sh
-	[ -z "$(ls "$out/modules")" ] || cp "$out/modules"/*.ko "$out/module_driver/"
+	for ko in "$out"/modules/*.ko; do
+		[ -e "$ko" ] || continue
+		[[ " ${NOT_SHIPPED[*]} " == *" ${ko##*/} "* ]] || cp "$ko" "$out/module_driver/"
+	done
 
 	echo "  xImage $size bytes${max:+ of $max}, $(ls "$out/modules" | wc -l) modules${vermagic:+, vermagic $vermagic}"
 	echo "  module_driver/: $(ls "$out/module_driver" | tr '\n' ' ')"
