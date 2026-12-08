@@ -134,6 +134,18 @@ for entry in "${MODELS[@]}"; do
 done
 [ ${#packed[@]} -gt 0 ] || die "nothing to pack: no stock firmware in original_firmware/"
 
+# The largest kernel and root fs, for the packer: the smallest of the packed
+# players' partitions, less the blocks kept for bad ones.
+KERNEL_MAX= ROOTFS_MAX=
+for model in "${packed[@]}"; do
+	k=$("$HERE/partitions/max_image_size.sh" "$model" kernel)
+	r=$("$HERE/partitions/max_image_size.sh" "$model" rootfs)
+	[ -n "$KERNEL_MAX" ] && [ "$KERNEL_MAX" -le "$k" ] || KERNEL_MAX=$k
+	[ -n "$ROOTFS_MAX" ] && [ "$ROOTFS_MAX" -le "$r" ] || ROOTFS_MAX=$r
+done
+export KERNEL_MAX ROOTFS_MAX
+echo "=== limits: kernel $KERNEL_MAX bytes, rootfs $ROOTFS_MAX bytes (partitions/max_image_size.sh)"
+
 echo "=== root fs: $ROOTFS_NAME ($(date -r "$BASE_ROOTFS" '+%F %T'))"
 
 echo "=== packing"

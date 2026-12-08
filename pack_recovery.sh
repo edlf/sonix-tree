@@ -24,7 +24,8 @@
 # packed as squashfs, zstd, 128 KiB blocks. The 6.6 kernel has every driver
 # the recovery uses built in, so the root fs has no modules.
 #
-# Both have to fit their partitions: kernel2 is 0x500000 bytes (5 MiB),
+# Both have to fit their partitions, less two blocks kept for bad ones
+# (partitions/max_image_size.sh): kernel2 is 0x500000 bytes (5 MiB),
 # rootfs2 0x1800000 (24 MiB). Flash them together, with the fastboot of
 # Zee's bootloader (./flash_recovery.sh):
 #   fastboot flash kernel2 output/<model>/kernel2-recovery.xImage
@@ -33,8 +34,6 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-PART_SIZE=$((0x1800000))
-KERNEL_PART_SIZE=$((0x500000))
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -58,7 +57,10 @@ done
 [ -f "$APP" ] || die "no ${APP#"$HERE"/}: run ./build_rootfs.sh --recovery"
 [ -f "$XIMAGE" ] || die "no ${XIMAGE#"$HERE"/}: run ./build_kernel.sh $MODEL"
 [ -f "$PARTS" ] || die "no ${PARTS#"$HERE"/}"
-[ "$(stat -c %s "$XIMAGE")" -le $KERNEL_PART_SIZE ] || die "${XIMAGE#"$HERE"/} does not fit kernel2"
+# the largest images the partitions take
+PART_SIZE=$("$HERE/partitions/max_image_size.sh" "$MODEL" rootfs2)
+KERNEL_PART_SIZE=$("$HERE/partitions/max_image_size.sh" "$MODEL" kernel2)
+[ "$(stat -c %s "$XIMAGE")" -le $KERNEL_PART_SIZE ] || die "${XIMAGE#"$HERE"/} is over the $KERNEL_PART_SIZE bytes kernel2 takes (partitions/max_image_size.sh)"
 
 echo "=== staging ${STAGE#"$HERE"/}"
 rm -rf "$STAGE"
@@ -84,7 +86,7 @@ fakeroot -- sh -e -c '
 SIZE=$(stat -c %s "$OUT")
 if [ "$SIZE" -gt "$PART_SIZE" ]; then
 	rm -f "$OUT"
-	die "the image is $SIZE bytes, over the $PART_SIZE of rootfs2"
+	die "the image is $SIZE bytes, over the $PART_SIZE rootfs2 takes (partitions/max_image_size.sh)"
 fi
 cp "$XIMAGE" "$KOUT"
 printf '  -> %s (%d bytes, %d%% of rootfs2)\n' "${OUT#"$HERE"/}" "$SIZE" $((SIZE * 100 / PART_SIZE))

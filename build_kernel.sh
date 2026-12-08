@@ -84,14 +84,12 @@ mips_toolchain KERNEL66_TOOLCHAIN
 [ ! -f "$KSRC/.config" ] || die "$KSRC has a .config: the build is out of tree, run 'make mrproper' there first"
 command -v strings >/dev/null || die "strings (binutils) is needed"
 
-# The kernel partition's size, from partitions/<model>.txt: an xImage larger
-# than that cannot be flashed.
+# The largest xImage the kernel partition takes: its size in
+# partitions/<model>.txt less the blocks kept for bad ones
+# (partitions/max_image_size.sh).
 kernel_partition_size() {
-	local txt=$HERE/partitions/$1.txt
-	local hex
-	[ -f "$txt" ] || return 0
-	hex=$(awk '$1 == "kernel" { print $3; exit }' "$txt")
-	[ -z "$hex" ] || echo $((hex))
+	[ -f "$HERE/partitions/$1.txt" ] || return 0
+	"$HERE/partitions/max_image_size.sh" "$1" kernel
 }
 
 # --- kernel -------------------------------------------------------------------
@@ -123,7 +121,7 @@ build_kernel() {
 	size=$(stat -c %s "$ximage")
 	max=$(kernel_partition_size "$model")
 	[ -z "$max" ] || [ "$size" -le "$max" ] ||
-		die "[$model] the xImage is $size bytes, more than the $max of the kernel partition"
+		die "[$model] the xImage is $size bytes, more than the $max the kernel partition takes (partitions/max_image_size.sh)"
 	cp "$ximage" "$out/xImage"
 	cp "$obj/System.map" "$out/System.map"
 	cp "$obj/.config" "$out/config"
