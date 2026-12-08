@@ -1,0 +1,40 @@
+# The developer build's extra tools, alone: i2c-tools. Built by
+# ../build_rootfs.sh --devtools into build/buildroot-devtools-out;
+# ../build_dev_firmware.sh takes the tools out of its tarball and adds them
+# to a copy of the firmware's root fs. Nothing else of this tree goes on the
+# device: no init, no shell, no BusyBox.
+
+# --- target: as sonix_hiby_defconfig.
+BR2_mipsel=y
+BR2_mips_32r2=y
+# BR2_MIPS_SOFT_FLOAT is not set
+BR2_MIPS_FP32_MODE_32=y
+
+# --- toolchain: the firmware build's (build/buildroot-out), as the
+# recovery's config uses it.
+BR2_TOOLCHAIN_EXTERNAL=y
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM=y
+BR2_TOOLCHAIN_EXTERNAL_PREINSTALLED=y
+BR2_TOOLCHAIN_EXTERNAL_PATH="$(BR2_EXTERNAL_SONIX_PATH)/../build/buildroot-out/host"
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM_PREFIX="$(ARCH)-buildroot-linux-gnu"
+BR2_TOOLCHAIN_EXTERNAL_GCC_13=y
+BR2_TOOLCHAIN_EXTERNAL_HEADERS_6_6=y
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM_GLIBC=y
+BR2_TOOLCHAIN_EXTERNAL_CXX=y
+# BR2_TOOLCHAIN_EXTERNAL_INET_RPC is not set
+BR2_TIME_BITS_64=y
+
+# --- system: none; only the tools are taken.
+BR2_INIT_NONE=y
+BR2_SYSTEM_BIN_SH_NONE=y
+# BR2_TARGET_GENERIC_GETTY is not set
+# BR2_PACKAGE_BUSYBOX is not set
+BR2_STRIP_strip=y
+BR2_OPTIMIZE_2=y
+
+# --- the tools: i2cdetect, i2cdump, i2cget, i2cset, i2ctransfer (and
+# libi2c, which they link).
+BR2_PACKAGE_I2C_TOOLS=y
+
+BR2_TARGET_ROOTFS_TAR=y
+# BR2_TARGET_ROOTFS_EXT2 is not set

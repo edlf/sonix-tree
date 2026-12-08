@@ -30,3 +30,9 @@ rm -f "$TARGET_DIR"/usr/sbin/mkfs.exfat "$TARGET_DIR"/usr/sbin/tune.exfat \
 rm -f "$TARGET_DIR"/usr/bin/zstd "$TARGET_DIR"/usr/bin/unzstd \
 	"$TARGET_DIR"/usr/bin/zstdcat "$TARGET_DIR"/usr/bin/zstdmt \
 	"$TARGET_DIR"/usr/bin/zstdgrep "$TARGET_DIR"/usr/bin/zstdless
+
+# BusyBox's I2C applets are off (busybox.fragment), but Buildroot's target
+# tree is incremental: links an earlier BusyBox installed stay unless removed.
+rm -f "$TARGET_DIR"/usr/sbin/i2cget "$TARGET_DIR"/usr/sbin/i2cset \
+	"$TARGET_DIR"/usr/sbin/i2cdump "$TARGET_DIR"/usr/sbin/i2cdetect \
+	"$TARGET_DIR"/usr/sbin/i2ctransfer

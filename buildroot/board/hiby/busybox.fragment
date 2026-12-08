@@ -7,3 +7,12 @@ CONFIG_PKILL=y
 CONFIG_MODINFO=y
 CONFIG_RTCWAKE=y
 CONFIG_PING6=y
+
+# No I2C tools: the kernel's i2c-dev is a module that neither image loads, so
+# user space has no /dev/i2c-N. The developer build (build_dev_firmware.sh)
+# adds i2c-tools and the module.
+# CONFIG_I2CGET is not set
+# CONFIG_I2CSET is not set
+# CONFIG_I2CDUMP is not set
+# CONFIG_I2CDETECT is not set
+# CONFIG_I2CTRANSFER is not set

@@ -20,6 +20,13 @@
 # output/recovery-rootfs/zees_recovery-<model>[.debug]
 #                                     the app, one per player
 #
+#   ./build_rootfs.sh --devtools [...]   the developer build's tools
+#                                     (sonix_devtools_defconfig: i2c-tools,
+#                                     nothing else, in
+#                                     build/buildroot-devtools-out with the
+#                                     same toolchain), for build_dev_firmware.sh:
+# output/devtools-rootfs/rootfs.tar
+#
 # Buildroot itself is a release tarball (BR_VERSION below), checked against
 # the SHA-256 published with it and unpacked into build/. The configuration
 # and anything of ours is in buildroot/ (a BR2_EXTERNAL tree):
@@ -44,7 +51,7 @@ OUT=$BUILD/buildroot-out
 EXTERNAL=$HERE/buildroot
 DEFCONFIG=sonix_hiby_defconfig
 RESULT=$HERE/output/rootfs
-RECOVERY=0
+VARIANT=firmware
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -57,7 +64,15 @@ case "${1:-}" in
 	DEFCONFIG=sonix_recovery_defconfig
 	OUT=$BUILD/buildroot-recovery-out
 	RESULT=$HERE/output/recovery-rootfs
-	RECOVERY=1
+	VARIANT=recovery
+	;;
+--devtools)
+	shift
+	[ -x "$OUT/host/bin/mipsel-buildroot-linux-gnu-gcc" ] || "$0" toolchain
+	DEFCONFIG=sonix_devtools_defconfig
+	OUT=$BUILD/buildroot-devtools-out
+	RESULT=$HERE/output/devtools-rootfs
+	VARIANT=devtools
 	;;
 esac
 
@@ -88,7 +103,11 @@ fi
 
 br
 cp -f "$OUT/images/rootfs.tar" "$RESULT/rootfs.tar"
-if [ $RECOVERY = 1 ]; then
+if [ $VARIANT = devtools ]; then
+	echo "-> output/devtools-rootfs/rootfs.tar ($(stat -c %s "$RESULT/rootfs.tar") bytes)"
+	exit 0
+fi
+if [ $VARIANT = recovery ]; then
 	cp -f "$OUT"/images/zees_recovery-* "$RESULT/"
 	echo "-> output/recovery-rootfs/rootfs.tar ($(stat -c %s "$RESULT/rootfs.tar") bytes), zees_recovery-*"
 	exit 0
