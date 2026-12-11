@@ -88,7 +88,14 @@ if [ ! -d "$SRC" ]; then
 	tar -C "$BUILD" -xf "$DL/$BR_TARBALL"
 fi
 
-br() { make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXTERNAL" BR2_DL_DIR="$DL" "$@"; }
+# Buildroot is a tarball unpacked inside this repository: git must not look
+# above build/, or Buildroot takes this repository's commit for its own
+# version ("-g<commit>-dirty" in /etc/os-release and the GCC version) and
+# its date for SOURCE_DATE_EPOCH.
+br() {
+	GIT_CEILING_DIRECTORIES=$BUILD \
+		make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXTERNAL" BR2_DL_DIR="$DL" "$@"
+}
 
 # An output folder belongs to the Buildroot version that made it: a new
 # version needs a clean one. It is not removed here, because build_kernel.sh
