@@ -7,6 +7,8 @@
 #   ./build_uboot.sh --overclock ...    the CPU at 1200 MHz instead of the
 #                                       stock 1104 MHz (CONFIG_X1600_SPL_OVERCLOCK;
 #                                       same core voltage)
+#   ./build_uboot.sh --overclock=1400 ...  the CPU at that rate, 1104-2000 MHz,
+#                                       a multiple of 8 (X1600_SPL_OVERCLOCK_MHZ)
 #
 # output/<model>/
 #   u-boot-hiby_<model>.bin         SPL + U-Boot with the partition table;
@@ -49,7 +51,11 @@ MODELS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--jobs) JOBS=$2; shift ;;
-	--overclock) OVERCLOCK=1 ;;
+	--overclock) OVERCLOCK=1200 ;;
+	--overclock=*) OVERCLOCK=${1#--overclock=}
+		[[ $OVERCLOCK =~ ^[0-9]+$ ]] && [ "$OVERCLOCK" -ge 1104 ] && [ "$OVERCLOCK" -le 2000 ] &&
+			[ $((OVERCLOCK % 8)) = 0 ] ||
+			{ echo "--overclock=MHZ: 1104 to 2000, a multiple of 8" >&2; exit 2; } ;;
 	-h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 	r1|r3proii) MODELS+=("$1") ;;
 	*) echo "unknown argument: $1 (models: ${ALL_MODELS[*]})" >&2; exit 2 ;;
@@ -99,14 +105,15 @@ build_uboot() {
 	local defconfig=hiby_${model}_defconfig
 	local image=$out/u-boot-hiby_$model-cloner.bin
 	local mk=(make -C "$USRC" O="$obj" CROSS_COMPILE="$CROSS")
-	echo "[$model] U-Boot, $("$GCC" --version | head -1)$([ "$OVERCLOCK" = 1 ] && echo ", overclocked: CPU at 1200 MHz")"
+	echo "[$model] U-Boot, $("$GCC" --version | head -1)$([ "$OVERCLOCK" != 0 ] && echo ", overclocked: CPU at $OVERCLOCK MHz")"
 	[ -f "$USRC/configs/$defconfig" ] || die "no $defconfig in uboot/configs"
 	mkdir -p "$obj" "$out"
 	: >"$log"
 	(
 		logged "$log" "${mk[@]}" "$defconfig"
-		if [ "$OVERCLOCK" = 1 ]; then
-			logged "$log" "$USRC/scripts/config" --file "$obj/.config" -e X1600_SPL_OVERCLOCK
+		if [ "$OVERCLOCK" != 0 ]; then
+			logged "$log" "$USRC/scripts/config" --file "$obj/.config" -e X1600_SPL_OVERCLOCK \
+				--set-val X1600_SPL_OVERCLOCK_MHZ "$OVERCLOCK"
 			logged "$log" "${mk[@]}" olddefconfig
 		fi
 		logged "$log" "${mk[@]}" -j"$JOBS" all
