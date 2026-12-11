@@ -20,9 +20,15 @@ SONIX_THTTPD_DEPENDENCIES = $(if $(BR2_PACKAGE_LIBXCRYPT),libxcrypt)
 # thttpd uses signal(), which on glibc has the same (BSD) semantics.
 SONIX_THTTPD_CONF_ENV = ac_cv_func_mmap_fixed_mapped=yes ac_cv_func_sigset=no
 
+# Its configure tests and sources are old C (implicit int, implicit
+# declarations, () prototypes): errors since GCC 14, and C23 by default
+# since GCC 15. -fpermissive makes them warnings again.
+SONIX_THTTPD_CFLAGS = $(TARGET_CFLAGS) -std=gnu17 -fpermissive
+SONIX_THTTPD_CONF_ENV += CFLAGS="$(SONIX_THTTPD_CFLAGS)"
+
 define SONIX_THTTPD_BUILD_CMDS
 	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) thttpd \
-		CCOPT="$(TARGET_CFLAGS) -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64"
+		CCOPT="$(SONIX_THTTPD_CFLAGS) -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64"
 endef
 
 # Only the server: the CGI samples, htpasswd and makeweb are not wanted.

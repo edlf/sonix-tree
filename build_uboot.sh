@@ -34,7 +34,7 @@
 #
 # Toolchain: the bin/ folder in UBOOT_TOOLCHAIN, else mips-linux-gnu-gcc on
 # the PATH (Ubuntu's gcc-mips-linux-gnu, what the port was first tested
-# with), else the GCC 13 that Buildroot builds for the root fs (see
+# with), else the GCC that Buildroot builds for the root fs (see
 # mips_toolchain.sh).
 set -euo pipefail
 

@@ -1,0 +1,30 @@
+From: Sonix firmware
+Subject: [PATCH] a2dp-ldac: declare the libldacdec decoder functions
+
+With the LDAC decoder (HAVE_LDAC_DECODE), a2dp-ldac.c calls
+ldacBT_init_handle_decode() and ldacBT_decode() but only includes
+ldacBT.h, which does not declare them. GCC 13 warned; GCC 14 and later
+make implicit function declarations an error. libldacdec's own header
+(libldacBT_dec.h) cannot be included next to ldacBT.h, as it defines its
+own bool and LDAC types, so declare the two functions here with ldacBT.h's
+types.
+
+--- a/src/a2dp-ldac.c	2026-12-11 12:19:37.443370083 +0100
++++ b/src/a2dp-ldac.c	2026-12-11 12:19:37.451493211 +0100
+@@ -23,6 +23,16 @@
+ #include <ldacBT.h>
+ #include <ldacBT_abr.h>
+ 
++#if HAVE_LDAC_DECODE
++/* The decoder's functions: libldacdec's header is not usable with ldacBT.h
++ * (its own bool and types), and GCC 14 refuses implicit declarations. */
++int ldacBT_init_handle_decode(HANDLE_LDAC_BT hLdacBT, int cm, int sf,
++		int nshift, int var1, int var2);
++int ldacBT_decode(HANDLE_LDAC_BT hLdacBT, unsigned char *p_stream,
++		void *p_pcm, LDACBT_SMPL_FMT_T fmt, int stream_sz, int *used_bytes,
++		int *pcm_sz);
++#endif
++
+ #include "a2dp.h"
+ #include "ba-transport.h"
+ #include "ba-transport-pcm.h"

@@ -33,7 +33,7 @@
 # firmware with this kernel is pack_firmware.sh's.
 #
 # Toolchain: the bin/ folder in KERNEL_TOOLCHAIN, else mips-linux-gnu-gcc
-# on the PATH, else the GCC 13 that Buildroot builds for the root fs (see
+# on the PATH, else the GCC that Buildroot builds for the root fs (see
 # mips_toolchain.sh). Not the Ingenic SDK's GCC 7.2.
 set -euo pipefail
 

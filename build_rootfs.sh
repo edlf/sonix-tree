@@ -39,8 +39,8 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-BR_VERSION=2025.02.20
-BR_SHA256=fa79fa606387b3d485a6cfd30eb2302b2cc30775ffb668f2a1269ff4c9674b6b
+BR_VERSION=2026.11
+BR_SHA256=55ca95e9c864403ebd87e346110a68d8c079644e9922cd886872674e4797d616
 BR_TARBALL=buildroot-$BR_VERSION.tar.xz
 BR_URL=https://buildroot.org/downloads/$BR_TARBALL
 
@@ -90,10 +90,19 @@ fi
 
 br() { make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXTERNAL" BR2_DL_DIR="$DL" "$@"; }
 
+# An output folder belongs to the Buildroot version that made it: a new
+# version needs a clean one. It is not removed here, because build_kernel.sh
+# and build_uboot.sh use the GCC in build/buildroot-out.
+if [ -f "$OUT/.config" ] && [ "$(cat "$OUT/.br-version" 2>/dev/null)" != "$BR_VERSION" ]; then
+	old=$(cat "$OUT/.br-version" 2>/dev/null || echo 2025.02.x)
+	die "$OUT was built by Buildroot $old, not $BR_VERSION: remove build/buildroot-out, build/buildroot-recovery-out, build/buildroot-devtools-out and build/br-cross, then build again"
+fi
+
 # The configuration comes from the defconfig whenever that is newer, so an
 # edit there is never shadowed by an old .config.
 if [ ! -f "$OUT/.config" ] || [ "$EXTERNAL/configs/$DEFCONFIG" -nt "$OUT/.config" ]; then
 	br "$DEFCONFIG"
+	echo "$BR_VERSION" >"$OUT/.br-version"
 fi
 
 if [ $# -gt 0 ]; then
