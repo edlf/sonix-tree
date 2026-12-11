@@ -6,9 +6,10 @@ rebooted with the raw syscall. There is no vdc here, so nothing was
 unmounted, and init's shutdown (rcK, umount -a) never runs on that path:
 the player was cut off with its databases open on a mounted exFAT card.
 
-Run /usr/bin/adb_reboot_prepare.sh instead, which stops sonix_launch and
-the player (it closes its databases and unmounts the card) and unmounts
-what is left of the card.
+Run /usr/bin/adb_reboot_prepare.sh instead. The system's stops
+sonix_launch and the player (it closes its databases and unmounts the
+card) and unmounts what is left of the card; the recovery's unmounts the
+card, which Zee's Recovery has mounted only during an operation.
 
 The child also exited only when exec succeeded: when it failed (always,
 without vdc) it went on to reboot the device itself while the parent
