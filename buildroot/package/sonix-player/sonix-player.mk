@@ -13,7 +13,7 @@ SONIX_PLAYER_SITE_METHOD = local
 SONIX_PLAYER_LICENSE = GPL-3.0
 SONIX_PLAYER_LICENSE_FILES = LICENSE
 SONIX_PLAYER_DEPENDENCIES = host-pkgconf alsa-lib freetype opusfile wavpack openssl fdk-aac libsndfile \
-	zlib sqlite sonix-lvgl
+	zlib sqlite sonix-lvgl speexdsp
 SONIX_PLAYER_INSTALL_IMAGES = YES
 
 # Not copied into the build: what the checkout's host build leaves there,

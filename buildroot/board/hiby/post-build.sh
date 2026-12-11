@@ -20,6 +20,15 @@ done
 mkdir -p "$TARGET_DIR/usr/data" "$TARGET_DIR/mnt/sd_0" "$TARGET_DIR/mnt/udisk_0/disk_1"
 ln -sfn usr/data "$TARGET_DIR/data"
 
+# Bluetooth state on the writable data partition: bluetoothd keeps pairings and
+# link keys in /var/lib/bluetooth, bluealsa per-device volume in
+# /var/lib/bluealsa, and /var is part of the read-only root. Without these the
+# headphones had to be paired again after every boot. The player creates the
+# two directories before it starts the daemons (bluetooth.c).
+rm -rf "$TARGET_DIR/var/lib/bluetooth" "$TARGET_DIR/var/lib/bluealsa"
+ln -sfn /usr/data/bluetooth "$TARGET_DIR/var/lib/bluetooth"
+ln -sfn /usr/data/bluealsa "$TARGET_DIR/var/lib/bluealsa"
+
 # The time zone lives on the writable data partition, as on the stock
 # firmware, so it can be set on a read-only root.
 ln -sfn /usr/data/localtime "$TARGET_DIR/etc/localtime"

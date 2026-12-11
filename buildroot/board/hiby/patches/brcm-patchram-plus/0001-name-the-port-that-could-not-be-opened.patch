@@ -1,0 +1,17 @@
+From: Sonix firmware
+Subject: [PATCH] name the port that could not be opened
+
+The message printed argv[2] instead of the port it tried, so a missing
+/dev/ttyS0 was reported as "port --baudrate could not be opened".
+
+--- a/src/main.c	2026-12-11 23:18:36.808231920 +0100
++++ b/src/main.c	2026-12-11 23:18:36.816014780 +0100
+@@ -656,7 +656,7 @@
+ 			printf ("%s \n", argv[optind]);
+ 		if ((uart_fd = open(argv[optind], O_RDWR | O_NOCTTY)) == -1) {
+ 			fprintf(stderr, "port %s could not be opened, error %d\n",
+-					argv[2], errno);
++					argv[optind], errno);
+ 		}
+ 	}
+ 

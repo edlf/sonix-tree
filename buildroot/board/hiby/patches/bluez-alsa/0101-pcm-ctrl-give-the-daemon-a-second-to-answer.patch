@@ -1,0 +1,31 @@
+From: Sonix firmware
+Subject: [PATCH] pcm ctrl: give the daemon a second to answer
+
+The ALSA plugin waits 200 ms for bluealsa to answer "Drop", "Pause" and
+"Resume" on the PCM control socket, and turns a late answer into EIO. The
+daemon answers from its GLib main loop, which on a single-core player
+shares the CPU with the music player decoding album covers; there an
+answer can take longer than 200 ms, a track switch that drops and resumes
+the stream fails with EIO, and the late "OK" is left in the socket for
+the next command to misread. A second is still short enough to catch a
+daemon that is really gone.
+
+--- a/src/shared/dbus-client-pcm.h	2026-12-11 23:05:46.293314696 +0100
++++ b/src/shared/dbus-client-pcm.h	2026-12-11 23:05:46.294785008 +0100
+@@ -227,13 +227,13 @@
+ 	ba_dbus_pcm_ctrl_send(fd, "Drain", 3000, err)
+ 
+ #define ba_dbus_pcm_ctrl_send_drop(fd, err) \
+-	ba_dbus_pcm_ctrl_send(fd, "Drop", 200, err)
++	ba_dbus_pcm_ctrl_send(fd, "Drop", 1000, err)
+ 
+ #define ba_dbus_pcm_ctrl_send_pause(fd, err) \
+-	ba_dbus_pcm_ctrl_send(fd, "Pause", 200, err)
++	ba_dbus_pcm_ctrl_send(fd, "Pause", 1000, err)
+ 
+ #define ba_dbus_pcm_ctrl_send_resume(fd, err) \
+-	ba_dbus_pcm_ctrl_send(fd, "Resume", 200, err)
++	ba_dbus_pcm_ctrl_send(fd, "Resume", 1000, err)
+ 
+ dbus_bool_t dbus_message_iter_get_ba_pcm(
+ 		DBusMessageIter *iter,
