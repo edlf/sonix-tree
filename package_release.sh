@@ -460,6 +460,11 @@ copy_legal_info() {
 		"$1"/licenses "$1"/host-licenses "$2/"
 }
 
+# kernel_version: kernel/'s VERSION.PATCHLEVEL (6.18, 7.3, ...)
+kernel_version() {
+	sed -n 's/^VERSION = //p; s/^PATCHLEVEL = //p' "$HERE/kernel/Makefile" | paste -sd.
+}
+
 write_legal_readme() { # FILE
 	sed 's/$/\r/' >"$1" <<EOF
 Sonix ($VERSION): licences
@@ -472,7 +477,7 @@ The firmware for the HiBy R1 and R3 Pro II is made of:
                           version, licence and where its source comes from;
                           licenses/ holds the licence texts. host-* are the
                           tools that build it, which are not on the player.
-  the Linux 6.18 kernel   GPL-2.0 (linux/)
+  the Linux $(kernel_version) kernel   GPL-2.0 (linux/)
   U-Boot                  GPL-2.0+ (u-boot/)
   Sonix Player            GPL-3.0 (in the manifests: sonix-player)
   Zee's Recovery          GPL-2.0 (in the manifests: zees-recovery)

@@ -80,7 +80,10 @@ logged() {
 # --- checks -------------------------------------------------------------------
 . "$HERE/mips_toolchain.sh"
 mips_toolchain KERNEL_TOOLCHAIN
-[ -f "$KSRC/Makefile" ] && [ -d "$KSRC/module_drivers" ] || die "no 6.18 kernel in $KSRC"
+[ -f "$KSRC/Makefile" ] && [ -d "$KSRC/module_drivers" ] || die "no Sonix kernel in $KSRC"
+# The kernel/ branch says which: sonix-6.18, sonix-7.3, ...
+KVER=$(sed -n 's/^VERSION = //p; s/^PATCHLEVEL = //p' "$KSRC/Makefile" | paste -sd.)
+[[ "$KVER" =~ ^[0-9]+\.[0-9]+$ ]] || die "no kernel version in $KSRC/Makefile"
 [ ! -f "$KSRC/.config" ] || die "$KSRC has a .config: the build is out of tree, run 'make mrproper' there first"
 command -v strings >/dev/null || die "strings (binutils) is needed"
 
@@ -99,7 +102,7 @@ build_kernel() {
 	local mk=(make -C "$KSRC" O="$obj" ARCH=mips CROSS_COMPILE="$CROSS")
 	local common=$KSRC/module_drivers/userspace/common/module_driver
 	local userspace=$KSRC/module_drivers/userspace/$model/module_driver
-	echo "[$model] kernel 6.18, $("$GCC" --version | head -1)"
+	echo "[$model] kernel $KVER, $("$GCC" --version | head -1)"
 	[ -f "$KSRC/arch/mips/configs/hiby_${model}_defconfig" ] || die "no hiby_${model}_defconfig in kernel/"
 	[ -f "$userspace/driver_default_init_script.sh" ] ||
 		die "no $userspace/driver_default_init_script.sh"
@@ -147,7 +150,7 @@ build_kernel() {
 	local vermagic=
 	if ls "$out"/modules/*.ko >/dev/null 2>&1; then
 		vermagic=$(strings -a "$out"/modules/*.ko | sed -n 's/^vermagic=//p' | sort -u)
-		[ "$(echo "$vermagic" | wc -l)" = 1 ] && [[ "$vermagic" == "6.18."* ]] ||
+		[ "$(echo "$vermagic" | wc -l)" = 1 ] && [[ "$vermagic" == "$KVER."* ]] ||
 			die "[$model] unexpected module vermagic: $vermagic"
 	fi
 
