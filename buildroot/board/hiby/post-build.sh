@@ -27,7 +27,8 @@ ln -sfn /usr/data/localtime "$TARGET_DIR/etc/localtime"
 # The overlay's scripts, whatever mode git checked them out with.
 chmod 0755 "$TARGET_DIR"/etc/init.d/S* "$TARGET_DIR"/etc/init.d/adb/S* \
 	"$TARGET_DIR"/etc/mass_storage_*.sh "$TARGET_DIR"/sbin/usb_adb_enable.sh \
-	"$TARGET_DIR"/usr/bin/aic_radio.sh "$TARGET_DIR"/usr/bin/bootmode.sh \
+	"$TARGET_DIR"/usr/bin/adb_reboot_prepare.sh "$TARGET_DIR"/usr/bin/aic_radio.sh \
+	"$TARGET_DIR"/usr/bin/bootmode.sh \
 	"$TARGET_DIR"/usr/bin/mount_ubifs.sh "$TARGET_DIR"/usr/bin/recovery_all.sh \
 	"$TARGET_DIR"/usr/bin/shairport_off.sh "$TARGET_DIR"/usr/bin/wifi_mac.sh
 

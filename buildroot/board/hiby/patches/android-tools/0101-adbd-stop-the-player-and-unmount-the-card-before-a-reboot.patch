@@ -1,0 +1,41 @@
+From: Sonix firmware
+Subject: [PATCH] adbd: stop the player and unmount the card before a reboot
+
+adbd's reboot service ran Android's vdc to unmount external storage, then
+rebooted with the raw syscall. There is no vdc here, so nothing was
+unmounted, and init's shutdown (rcK, umount -a) never runs on that path:
+the player was cut off with its databases open on a mounted exFAT card.
+
+Run /usr/bin/adb_reboot_prepare.sh instead, which stops sonix_launch and
+the player (it closes its databases and unmounts the card) and unmounts
+what is left of the card.
+
+The child also exited only when exec succeeded: when it failed (always,
+without vdc) it went on to reboot the device itself while the parent
+waited for it. It now exits with 127.
+
+--- a/core/adbd/services.c	2026-12-11 14:27:01.643074892 +0100
++++ b/core/adbd/services.c	2026-12-11 14:27:01.650674672 +0100
+@@ -172,16 +172,16 @@
+ 
+     sync();
+ 
+-    /* Attempt to unmount the SD card first.
+-     * No need to bother checking for errors.
++    /* Stop the player and unmount the SD card first: the reboot below is
++     * the raw syscall, so init's shutdown never runs. The script is bounded
++     * and its errors do not matter: the device reboots either way.
+      */
+     pid = fork();
+     if (pid == 0) {
+-        /* ask vdc to unmount it */
+-        execl("/system/bin/vdc", "/system/bin/vdc", "volume", "unmount",
+-                getenv("EXTERNAL_STORAGE"), "force", NULL);
++        execl("/bin/sh", "sh", "/usr/bin/adb_reboot_prepare.sh", NULL);
++        /* not found or not runnable: only the parent may reboot */
++        _exit(127);
+     } else if (pid > 0) {
+-        /* wait until vdc succeeds or fails */
+         waitpid(pid, &ret, 0);
+     }
+ 
