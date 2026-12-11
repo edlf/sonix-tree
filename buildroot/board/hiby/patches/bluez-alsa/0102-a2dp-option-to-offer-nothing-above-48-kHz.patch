@@ -1,0 +1,75 @@
+From: Sonix firmware
+Subject: [PATCH] a2dp: option to offer nothing above 48 kHz
+
+--a2dp-max-48k drops the LDAC and AAC sampling rates above 48 kHz from the
+source capabilities, so neither side can pick them: a sink that configures
+the stream itself (a pair of headphones reconnecting) chose LDAC at 96 kHz.
+
+diff -ru a/src/a2dp-aac.c b/src/a2dp-aac.c
+--- a/src/a2dp-aac.c	2026-12-11 23:52:02.841834517 +0100
++++ b/src/a2dp-aac.c	2026-12-11 23:52:02.862073431 +0100
+@@ -732,6 +732,10 @@
+ 		sep->config.capabilities.aac.channel_mode = AAC_CHANNEL_MODE_MONO;
+ 	if (config.a2dp.force_44100)
+ 		A2DP_AAC_SET_SAMPLING_FREQ(sep->config.capabilities.aac, AAC_SAMPLING_FREQ_44100);
++	if (config.a2dp.max_48000)
++		A2DP_AAC_SET_SAMPLING_FREQ(sep->config.capabilities.aac,
++				A2DP_AAC_GET_SAMPLING_FREQ(sep->config.capabilities.aac) &
++				~(AAC_SAMPLING_FREQ_64000 | AAC_SAMPLING_FREQ_88200 | AAC_SAMPLING_FREQ_96000));
+ 
+ 	if (!config.aac_prefer_vbr)
+ 		sep->config.capabilities.aac.vbr = 0;
+diff -ru a/src/a2dp-ldac.c b/src/a2dp-ldac.c
+--- a/src/a2dp-ldac.c	2026-12-11 23:52:02.836434311 +0100
++++ b/src/a2dp-ldac.c	2026-12-11 23:52:02.862013870 +0100
+@@ -484,6 +484,9 @@
+ 		sep->config.capabilities.ldac.channel_mode = LDAC_CHANNEL_MODE_MONO;
+ 	if (config.a2dp.force_44100)
+ 		sep->config.capabilities.ldac.sampling_freq = LDAC_SAMPLING_FREQ_44100;
++	if (config.a2dp.max_48000)
++		sep->config.capabilities.ldac.sampling_freq &=
++			LDAC_SAMPLING_FREQ_44100 | LDAC_SAMPLING_FREQ_48000;
+ 	return 0;
+ }
+ 
+diff -ru a/src/ba-config.h b/src/ba-config.h
+--- a/src/ba-config.h	2026-12-11 23:52:02.824073428 +0100
++++ b/src/ba-config.h	2026-12-11 23:52:02.851837815 +0100
+@@ -120,6 +120,8 @@
+ 		 * for sink endpoint and semi-mandatory for source. It is then possible
+ 		 * to force lower sampling in order to save Bluetooth bandwidth. */
+ 		bool force_44100;
++		/* offer nothing above 48 kHz */
++		bool max_48000;
+ 
+ 	} a2dp;
+ 
+diff -ru a/src/main.c b/src/main.c
+--- a/src/main.c	2026-12-11 23:52:02.830465320 +0100
++++ b/src/main.c	2026-12-11 23:52:02.851949013 +0100
+@@ -165,6 +165,7 @@
+ 		{ "disable-realtek-usb-fix", no_argument, NULL, 21 },
+ 		{ "a2dp-force-mono", no_argument, NULL, 6 },
+ 		{ "a2dp-force-audio-cd", no_argument, NULL, 7 },
++		{ "a2dp-max-48k", no_argument, NULL, 200 },
+ 		{ "a2dp-volume", no_argument, NULL, 9 },
+ 		{ "sbc-quality", required_argument, NULL, 14 },
+ #if ENABLE_AAC
+@@ -219,6 +220,7 @@
+ 					"  --disable-realtek-usb-fix\tdisable fix for mSBC on Realtek USB\n"
+ 					"  --a2dp-force-mono\t\ttry to force monophonic sound\n"
+ 					"  --a2dp-force-audio-cd\t\ttry to force 44.1 kHz sampling\n"
++					"  --a2dp-max-48k\t\toffer no sampling above 48 kHz\n"
+ 					"  --a2dp-volume\t\t\tnative volume control by default\n"
+ 					"  --sbc-quality=MODE\t\tset SBC encoder quality mode\n"
+ #if ENABLE_AAC
+@@ -443,6 +445,9 @@
+ 		case 7 /* --a2dp-force-audio-cd */ :
+ 			config.a2dp.force_44100 = true;
+ 			break;
++		case 200 /* --a2dp-max-48k */ :
++			config.a2dp.max_48000 = true;
++			break;
+ 		case 9 /* --a2dp-volume */ :
+ 			config.a2dp.volume = true;
+ 			break;
