@@ -9,5 +9,5 @@
 	url = https://github.com/edlf/hiby-u-boot.git
 [submodule "kernel"]
 	path = kernel
-	url = https://github.com/edlf/sonix-kernel-6.6.git
+	url = https://github.com/edlf/sonix-kernel.git
 	shallow = true

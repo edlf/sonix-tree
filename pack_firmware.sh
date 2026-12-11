@@ -1,5 +1,5 @@
 #!/bin/bash
-# Packs the Sonix Player firmware (.upt) with the 6.6 kernel, from what
+# Packs the Sonix Player firmware (.upt) with the 6.18 kernel, from what
 # build_kernel.sh left in output/<model>/:
 #
 #   ./build_kernel.sh                   (first)
@@ -34,7 +34,7 @@
 #   kernel/xImage-<DIR>        output/<model>/xImage
 #   assets/<DIR>/module_driver/
 #                              output/<model>/module_driver/: the
-#                              6.6 modules and their scripts
+#                              6.18 modules and their scripts
 #   <model>_original.upt       original_firmware/<model>(...).upt, as it is
 set -euo pipefail
 
@@ -116,7 +116,7 @@ for entry in "${MODELS[@]}"; do
 		continue
 	fi
 	[ -f "$k66/xImage" ] && [ -f "$k66/module_driver/driver_default_init_script.sh" ] ||
-		die "[$model] no 6.6 kernel in output/$model: run ./build_kernel.sh $model"
+		die "[$model] no 6.18 kernel in output/$model: run ./build_kernel.sh $model"
 	echo "[$model] stock firmware: $(basename "${stock[0]}")"
 	cp "${stock[0]}" "$STAGE/${model}_original.upt"
 	cp "$k66/xImage" "$STAGE/kernel/xImage-$dir"

@@ -14,9 +14,10 @@ BR2_mips_32r2=y
 # BR2_MIPS_SOFT_FLOAT is not set
 BR2_MIPS_FP32_MODE_32=y
 
-# --- toolchain: built here, from source. glibc, as the stock one. Headers of
-# the 6.6 kernel the firmware runs (kernel/). They are 6.6.18's: the kernel
-# is 6.6.163 now, same 6.6 user ABI, so they were left as they are.
+# --- toolchain: built here, from source. glibc, as the stock one. Kernel
+# headers are 6.6.18's, from when the firmware ran 6.6. It runs 6.18 now
+# (kernel/): older headers are fine on a newer kernel, whose user ABI only
+# grows, so they were left as they are (new ones rebuild the whole toolchain).
 BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
 BR2_KERNEL_HEADERS_VERSION=y
 BR2_DEFAULT_KERNEL_VERSION="6.6.18"

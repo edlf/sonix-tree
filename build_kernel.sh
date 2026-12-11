@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the 6.6 kernel of the HiBy players, and the module_driver/ folder
+# Builds the 6.18 kernel of the HiBy players, and the module_driver/ folder
 # that goes with it, into output/<model>/:
 #
 #   ./build_kernel.sh                    both players: r1 and r3proii
@@ -25,14 +25,14 @@
 #                              userspace/<model>/module_driver/) and its
 #                              modules, less those in NOT_SHIPPED. It
 #                              replaces the stock folder whole: the stock
-#                              (4.4) modules cannot load on 6.6
+#                              (4.4) modules cannot load on 6.18
 #   build-kernel.log           the build log
 #
 # The kernel is built from kernel/ with hiby_<model>_defconfig, out of
-# tree in build/kernel66-<model>, so the source stays clean. Packing a
+# tree in build/kernel-<model>, so the source stays clean. Packing a
 # firmware with this kernel is pack_firmware.sh's.
 #
-# Toolchain: the bin/ folder in KERNEL66_TOOLCHAIN, else mips-linux-gnu-gcc
+# Toolchain: the bin/ folder in KERNEL_TOOLCHAIN, else mips-linux-gnu-gcc
 # on the PATH, else the GCC 13 that Buildroot builds for the root fs (see
 # mips_toolchain.sh). Not the Ingenic SDK's GCC 7.2.
 set -euo pipefail
@@ -46,7 +46,7 @@ KSRC=$HERE/kernel
 NOT_SHIPPED=(i2c-dev.ko)
 BUILD=$HERE/build
 OUTPUT=$HERE/output
-KERNEL66_TOOLCHAIN=${KERNEL66_TOOLCHAIN:-}
+KERNEL_TOOLCHAIN=${KERNEL_TOOLCHAIN:-}
 ALL_MODELS=(r1 r3proii)
 
 JOBS=$(nproc)
@@ -79,8 +79,8 @@ logged() {
 
 # --- checks -------------------------------------------------------------------
 . "$HERE/mips_toolchain.sh"
-mips_toolchain KERNEL66_TOOLCHAIN
-[ -f "$KSRC/Makefile" ] && [ -d "$KSRC/module_drivers" ] || die "no 6.6 kernel in $KSRC"
+mips_toolchain KERNEL_TOOLCHAIN
+[ -f "$KSRC/Makefile" ] && [ -d "$KSRC/module_drivers" ] || die "no 6.18 kernel in $KSRC"
 [ ! -f "$KSRC/.config" ] || die "$KSRC has a .config: the build is out of tree, run 'make mrproper' there first"
 command -v strings >/dev/null || die "strings (binutils) is needed"
 
@@ -94,12 +94,12 @@ kernel_partition_size() {
 
 # --- kernel -------------------------------------------------------------------
 build_kernel() {
-	local model=$1 out=$OUTPUT/$1 obj=$BUILD/kernel66-$1
+	local model=$1 out=$OUTPUT/$1 obj=$BUILD/kernel-$1
 	local log=$out/build-kernel.log
 	local mk=(make -C "$KSRC" O="$obj" ARCH=mips CROSS_COMPILE="$CROSS")
 	local common=$KSRC/module_drivers/userspace/common/module_driver
 	local userspace=$KSRC/module_drivers/userspace/$model/module_driver
-	echo "[$model] kernel 6.6, $("$GCC" --version | head -1)"
+	echo "[$model] kernel 6.18, $("$GCC" --version | head -1)"
 	[ -f "$KSRC/arch/mips/configs/hiby_${model}_defconfig" ] || die "no hiby_${model}_defconfig in kernel/"
 	[ -f "$userspace/driver_default_init_script.sh" ] ||
 		die "no $userspace/driver_default_init_script.sh"
@@ -147,7 +147,7 @@ build_kernel() {
 	local vermagic=
 	if ls "$out"/modules/*.ko >/dev/null 2>&1; then
 		vermagic=$(strings -a "$out"/modules/*.ko | sed -n 's/^vermagic=//p' | sort -u)
-		[ "$(echo "$vermagic" | wc -l)" = 1 ] && [[ "$vermagic" == "6.6."* ]] ||
+		[ "$(echo "$vermagic" | wc -l)" = 1 ] && [[ "$vermagic" == "6.18."* ]] ||
 			die "[$model] unexpected module vermagic: $vermagic"
 	fi
 

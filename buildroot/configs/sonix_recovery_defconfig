@@ -1,6 +1,6 @@
 # The root fs of Zee's Recovery (rootfs2), for the HiBy R1 and R3 Pro II: one
 # config for both. Built by ../build_recovery.sh (./build_rootfs.sh
-# --recovery), packed by ../pack_recovery.sh with the 6.6 kernel as kernel2.
+# --recovery), packed by ../pack_recovery.sh with the 6.18 kernel as kernel2.
 # Nothing in it comes from HiBy's firmware.
 
 # --- target: as sonix_hiby_defconfig.

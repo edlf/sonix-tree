@@ -14,7 +14,7 @@ Build it for a player (R1 by default):
 ./build_recovery.sh
 ```
 
-This writes `output/<model>/kernel2-recovery.xImage` (the 6.6 kernel) and
+This writes `output/<model>/kernel2-recovery.xImage` (the 6.18 kernel) and
 `output/<model>/rootfs2-recovery.squashfs` (a Buildroot root fs of its own,
 `buildroot/configs/sonix_recovery_defconfig`). Nothing comes from HiBy's
 firmware. Flash both from the fastboot of Zee's bootloader (hold Volume down
@@ -26,7 +26,7 @@ at power-on):
 
 ## Sonix firmware
 
-The 6.6 kernel, the root fs (Buildroot, with Sonix Player built in) and
+The 6.18 kernel, the root fs (Buildroot, with Sonix Player built in) and
 the `.upt` for both players, in one go:
 
 ```
@@ -36,7 +36,7 @@ the `.upt` for both players, in one go:
 Or step by step:
 
 ```
-./build_kernel.sh                    # the 6.6 kernel and its module_driver/ (output/<model>/)
+./build_kernel.sh                    # the 6.18 kernel and its module_driver/ (output/<model>/)
 ./build_rootfs.sh                    # the root fs and the player, with Buildroot (output/rootfs/)
 ./pack_firmware.sh                   # output/<model>/<model>.upt
 ./build_uboot.sh                     # U-Boot: output/<model>/u-boot-hiby_<model>.bin (with the

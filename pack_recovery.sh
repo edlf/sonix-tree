@@ -1,5 +1,5 @@
 #!/bin/bash
-# Packs Zee's Recovery for a player: kernel2 (the 6.6 kernel) and rootfs2 (the
+# Packs Zee's Recovery for a player: kernel2 (the 6.18 kernel) and rootfs2 (the
 # recovery's own Buildroot root fs). Nothing comes from HiBy's firmware.
 #
 #   ./build_kernel.sh r1                 the kernel: output/r1/xImage
@@ -21,7 +21,7 @@
 #                                            recovery: it comes from the
 #                                            microSD card
 #                                            (u-boot-hiby_<model>.zip)
-# packed as squashfs, zstd, 128 KiB blocks. The 6.6 kernel has every driver
+# packed as squashfs, zstd, 128 KiB blocks. The 6.18 kernel has every driver
 # the recovery uses built in, so the root fs has no modules.
 #
 # Both have to fit their partitions, less two blocks kept for bad ones

@@ -15,7 +15,7 @@
 #   sonix-<model>-recovery-<version>.zip  Zee's Recovery
 #   sonix-<model>-uboot-<version>.zip     Zee's bootloader, both images
 #
-#   kernel-system.xImage       the system: the 6.6 kernel   -> kernel
+#   kernel-system.xImage       the system: the 6.18 kernel  -> kernel
 #   rootfs-system.squashfs     the system root fs           -> rootfs
 #   kernel2-recovery.xImage    Zee's Recovery: the kernel   -> kernel2
 #   rootfs2-recovery.squashfs  Zee's Recovery: its root fs  -> rootfs2
@@ -472,7 +472,7 @@ The firmware for the HiBy R1 and R3 Pro II is made of:
                           version, licence and where its source comes from;
                           licenses/ holds the licence texts. host-* are the
                           tools that build it, which are not on the player.
-  the Linux 6.6 kernel    GPL-2.0 (linux/)
+  the Linux 6.18 kernel   GPL-2.0 (linux/)
   U-Boot                  GPL-2.0+ (u-boot/)
   Sonix Player            GPL-3.0 (in the manifests: sonix-player)
   Zee's Recovery          GPL-2.0 (in the manifests: zees-recovery)

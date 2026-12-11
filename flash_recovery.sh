@@ -9,7 +9,7 @@
 #   output/<model>/kernel2-recovery.xImage   -> kernel2
 #   output/<model>/rootfs2-recovery.squashfs -> rootfs2
 #
-# Always both: the root fs is made for that kernel (6.6), not HiBy's. The
+# Always both: the root fs is made for that kernel (6.18), not HiBy's. The
 # player has to be in the fastboot of Zee's bootloader
 # (hold Volume down at power-on, or "Reboot to fastboot" in the recovery).
 set -euo pipefail

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds Zee's Recovery (kernel2 + rootfs2) for the players, from source:
-# the 6.6 kernel and a Buildroot root fs of its own. Nothing comes from
+# the 6.18 kernel and a Buildroot root fs of its own. Nothing comes from
 # HiBy's firmware.
 #
 #   ./build_recovery.sh                  r1 and r3proii
@@ -9,7 +9,7 @@
 #   ./build_recovery.sh --jobs N         parallel jobs (default: CPUs)
 #
 # output/<model>/
-#   kernel2-recovery.xImage        the 6.6 kernel
+#   kernel2-recovery.xImage        the 6.18 kernel
 #   rootfs2-recovery.squashfs      the recovery's root fs, with Zee's Recovery
 #   recovery-hiby_<model>.zip      both of the above
 #   u-boot-hiby_<model>.zip        the U-Boot images (from build_uboot.sh)
