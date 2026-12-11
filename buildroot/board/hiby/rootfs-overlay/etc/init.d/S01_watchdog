@@ -1,0 +1,25 @@
+#!/bin/sh
+#
+# The SoC's hardware watchdog (the kernel's ingenic_wdt, /dev/watchdog),
+# kept alive by BusyBox's watchdog daemon: if the system stops scheduling it
+# for TIMEOUT seconds, the watchdog resets the player.
+#
+# On SIGTERM (init's shutdown, or "stop" here) the daemon writes the magic
+# 'V' and the watchdog is stopped. Only a SIGKILL, or a hang, leaves it
+# running. The driver stops the counter across suspend and starts it again on
+# resume.
+
+DEV=/dev/watchdog
+TIMEOUT=30	# seconds without a ping before the reset
+PERIOD=5	# seconds between pings
+
+case "$1" in
+start)
+	[ -c $DEV ] || { echo "$0: no $DEV"; exit 0; }
+	watchdog -T $TIMEOUT -t $PERIOD $DEV
+	;;
+stop)
+	killall -TERM watchdog 2>/dev/null
+	;;
+*) echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac
