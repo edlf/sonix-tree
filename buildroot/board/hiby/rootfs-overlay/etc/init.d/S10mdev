@@ -1,0 +1,38 @@
+#!/bin/sh
+#
+# Runs the mdev daemon. Buildroot's own S10mdev also "coldplugs" modules: it
+# walks all of /sys for modalias files and hands them to modprobe. That took
+# 1.1 s of every boot and loaded nothing: this rootfs has no /lib/modules, the
+# kernel's drivers are built in and the radio's few modules are insmodded by
+# /module_driver/r1_wireless_select.sh and wlbt-wifi.
+
+DAEMON="mdev"
+PIDFILE="/var/run/$DAEMON.pid"
+
+start() {
+	echo -n "Starting $DAEMON... "
+	start-stop-daemon -S -b -m -p $PIDFILE -x /sbin/mdev -- -df
+	[ $? -eq 0 ] && echo "OK" || echo "ERROR"
+}
+
+stop() {
+	echo -n "Stopping $DAEMON... "
+	start-stop-daemon -K -p $PIDFILE
+	[ $? -eq 0 ] && echo "OK" || echo "ERROR"
+}
+
+restart() {
+	stop
+	start
+}
+
+case "$1" in
+  start|stop|restart)
+	"$1"
+	;;
+  *)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+esac
+
+exit $?
