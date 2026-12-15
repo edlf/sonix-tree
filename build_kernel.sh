@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the 6.18 kernel of the HiBy players, and the module_driver/ folder
+# Builds the kernel of the HiBy players, and the module_driver/ folder
 # that goes with it, into output/<model>/:
 #
 #   ./build_kernel.sh                    both players: r1 and r3proii
@@ -25,7 +25,7 @@
 #                              userspace/<model>/module_driver/) and its
 #                              modules, less those in NOT_SHIPPED. It
 #                              replaces the stock folder whole: the stock
-#                              (4.4) modules cannot load on 6.18
+#                              modules cannot load on it
 #   build-kernel.log           the build log
 #
 # The kernel is built from kernel/ with hiby_<model>_defconfig, out of
@@ -81,7 +81,7 @@ logged() {
 . "$HERE/mips_toolchain.sh"
 mips_toolchain KERNEL_TOOLCHAIN
 [ -f "$KSRC/Makefile" ] && [ -d "$KSRC/module_drivers" ] || die "no Sonix kernel in $KSRC"
-# The kernel/ branch says which: sonix-6.18, sonix-7.3, ...
+# The kernel/ Makefile says which version it is
 KVER=$(sed -n 's/^VERSION = //p; s/^PATCHLEVEL = //p' "$KSRC/Makefile" | paste -sd.)
 [[ "$KVER" =~ ^[0-9]+\.[0-9]+$ ]] || die "no kernel version in $KSRC/Makefile"
 [ ! -f "$KSRC/.config" ] || die "$KSRC has a .config: the build is out of tree, run 'make mrproper' there first"

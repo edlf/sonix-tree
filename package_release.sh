@@ -15,7 +15,7 @@
 #   sonix-<model>-recovery-<version>.zip  Zee's Recovery
 #   sonix-<model>-uboot-<version>.zip     Zee's bootloader, both images
 #
-#   kernel-system.xImage       the system: the 6.18 kernel  -> kernel
+#   kernel-system.xImage       the system: the kernel       -> kernel
 #   rootfs-system.squashfs     the system root fs           -> rootfs
 #   kernel2-recovery.xImage    Zee's Recovery: the kernel   -> kernel2
 #   rootfs2-recovery.squashfs  Zee's Recovery: its root fs  -> rootfs2
@@ -460,7 +460,7 @@ copy_legal_info() {
 		"$1"/licenses "$1"/host-licenses "$2/"
 }
 
-# kernel_version: kernel/'s VERSION.PATCHLEVEL (6.18, 7.3, ...)
+# kernel_version: kernel/'s VERSION.PATCHLEVEL
 kernel_version() {
 	sed -n 's/^VERSION = //p; s/^PATCHLEVEL = //p' "$HERE/kernel/Makefile" | paste -sd.
 }

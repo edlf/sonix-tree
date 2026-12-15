@@ -1,5 +1,5 @@
 #!/bin/bash
-# Packs the Sonix Player firmware (.upt) with the 6.18 kernel, from what
+# Packs the Sonix Player firmware (.upt) with the kernel, from what
 # build_kernel.sh left in output/<model>/:
 #
 #   ./build_kernel.sh                   (first)
@@ -29,18 +29,18 @@
 #   i2c-dev.ko (output/<model>/modules/) in module_driver/ and loaded at boot
 #
 # The packer is sonix-player/sonix-packer/sonix_firmware_packer.sh, run
-# unchanged from a copy of its folder in build/pack66/. What it is given:
+# unchanged from a copy of its folder in build/pack/. What it is given:
 #
 #   kernel/xImage-<DIR>        output/<model>/xImage
 #   assets/<DIR>/module_driver/
 #                              output/<model>/module_driver/: the
-#                              6.18 modules and their scripts
+#                              kernel modules and their scripts
 #   <model>_original.upt       original_firmware/<model>(...).upt, as it is
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PACKER_SRC=$HERE/sonix-player/sonix-packer
-STAGE=$HERE/build/pack66
+STAGE=$HERE/build/pack
 OUTPUT=$HERE/output
 # model in output/ and original_firmware/ | folder name in the packer
 ALL_MODELS=("r1|R1" "r3proii|R3PII")
@@ -87,7 +87,7 @@ for tool in rsync 7z; do
 	command -v $tool >/dev/null || die "$tool is needed"
 done
 
-echo "=== staging the packer in build/pack66"
+echo "=== staging the packer in build/pack"
 mkdir -p "$STAGE"
 # the packer's own folder, minus anything a previous run left behind
 rsync -a --delete --exclude=temp/ --exclude=squashfs-root/ --exclude='*.upt' \
@@ -106,7 +106,7 @@ mkdir -p "$STAGE/kernel"
 packed=()
 for entry in "${MODELS[@]}"; do
 	IFS='|' read -r model dir <<<"$entry"
-	k66=$OUTPUT/$model
+	kdir=$OUTPUT/$model
 	shopt -s nullglob
 	stock=("$HERE/original_firmware/$model("*").upt" "$HERE/original_firmware/$model.upt")
 	shopt -u nullglob
@@ -115,18 +115,18 @@ for entry in "${MODELS[@]}"; do
 		[ ${#WANT[@]} -eq 0 ] || die "[$model] cannot be packed without its stock firmware"
 		continue
 	fi
-	[ -f "$k66/xImage" ] && [ -f "$k66/module_driver/driver_default_init_script.sh" ] ||
-		die "[$model] no 6.18 kernel in output/$model: run ./build_kernel.sh $model"
+	[ -f "$kdir/xImage" ] && [ -f "$kdir/module_driver/driver_default_init_script.sh" ] ||
+		die "[$model] no kernel in output/$model: run ./build_kernel.sh $model"
 	echo "[$model] stock firmware: $(basename "${stock[0]}")"
 	cp "${stock[0]}" "$STAGE/${model}_original.upt"
-	cp "$k66/xImage" "$STAGE/kernel/xImage-$dir"
+	cp "$kdir/xImage" "$STAGE/kernel/xImage-$dir"
 
 	md=$STAGE/assets/$dir/module_driver
 	rm -rf "$md" && mkdir -p "$md"
-	cp -a "$k66/module_driver/." "$md/"
+	cp -a "$kdir/module_driver/." "$md/"
 	for ko in ${DEV_MODULES[@]+"${DEV_MODULES[@]}"}; do
-		[ -f "$k66/modules/$ko" ] || die "[$model] no output/$model/modules/$ko: run ./build_kernel.sh $model"
-		cp "$k66/modules/$ko" "$md/"
+		[ -f "$kdir/modules/$ko" ] || die "[$model] no output/$model/modules/$ko: run ./build_kernel.sh $model"
+		cp "$kdir/modules/$ko" "$md/"
 		printf '\n# developer build (pack_firmware.sh --dev)\ninsmod %s\n' "$ko" >>"$md/driver_default_init_script.sh"
 	done
 	echo "[$model] kernel output/$model/xImage, module_driver/: $(ls "$md" | tr '\n' ' ')"
@@ -163,18 +163,18 @@ extract_image() { # extract_image DIR IMG_NAME OUT
 }
 
 for model in "${packed[@]}"; do
-	k66=$OUTPUT/$model
+	kdir=$OUTPUT/$model
 	[ -s "$STAGE/$model.upt" ] || die "the packer wrote no $model.upt"
 	upt=$model$SUFFIX.upt
-	mv "$STAGE/$model.upt" "$k66/$upt"
-	echo "-> output/$model/$upt ($(stat -c %s "$k66/$upt") bytes)"
+	mv "$STAGE/$model.upt" "$kdir/$upt"
+	echo "-> output/$model/$upt ($(stat -c %s "$kdir/$upt") bytes)"
 	x=$STAGE/extract-$model
 	rm -rf "$x"
-	7z x -y -o"$x" "$k66/$upt" >/dev/null || die "cannot open output/$model/$upt"
+	7z x -y -o"$x" "$kdir/$upt" >/dev/null || die "cannot open output/$model/$upt"
 	d=$(ls -d "$x"/ota_v* | head -1)
-	extract_image "$d" xImage "$k66/kernel-system$SUFFIX.xImage"
-	extract_image "$d" rootfs.squashfs "$k66/rootfs-system$SUFFIX.squashfs"
-	cmp -s "$k66/kernel-system$SUFFIX.xImage" "$k66/xImage" || die "[$model] the packed kernel is not output/$model/xImage"
+	extract_image "$d" xImage "$kdir/kernel-system$SUFFIX.xImage"
+	extract_image "$d" rootfs.squashfs "$kdir/rootfs-system$SUFFIX.squashfs"
+	cmp -s "$kdir/kernel-system$SUFFIX.xImage" "$kdir/xImage" || die "[$model] the packed kernel is not output/$model/xImage"
 	rm -rf "$x"
 	echo "-> output/$model/kernel-system$SUFFIX.xImage, rootfs-system$SUFFIX.squashfs"
 done
