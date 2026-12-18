@@ -1,0 +1,18 @@
+# Partition table of the HiBy R1 with the Winbond W25N04KV (SPI NAND,
+# 512 MiB), written into u-boot-hiby_r1-w25n04kv.bin at 0x5800 by
+# partitions/mkparttable.py. build_uboot.sh builds it beside the R1's own
+# image (partitions/r1.txt, the 128 MiB Zbit ZB35Q01C).
+#
+# Read off such an R1 (fastboot fetch uboot, the table at 0x5800,
+# 2026-12-18): the same as partitions/r1.txt but userdata, which runs to the
+# end of the chip. That table also had mask_flags 1 on the raw partitions;
+# kept at 0 here, as in partitions/r1.txt.
+#
+# name      offset      size        manager  mask_flags
+uboot       0x00000000  0x00080000  mtd      0
+kernel      0x00080000  0x00500000  mtd      0
+rootfs      0x00580000  0x02d00000  mtd      0
+kernel2     0x03280000  0x00500000  mtd      0
+rootfs2     0x03780000  0x01800000  mtd      0
+ota         0x04f80000  0x00080000  mtd      0
+userdata    0x05000000  0x1b000000  ubi      0

@@ -14,8 +14,11 @@
 #   /usr/bin/zees_recovery                  zees_recovery-<model>, the
 #                                            player's own build of the app
 #   /usr/share/zees-recovery/partition-table.bin (+ .md5)
-#                                            the table of partitions/<model>.txt
-#                                            the player's is checked against
+#                                            the table of partitions/<model>.txt,
+#                                            and partition-table-<variant>.bin
+#                                            (+ .md5) for each
+#                                            partitions/<model>-<variant>.txt:
+#                                            the player's must be one of them
 #                                            before "Install fastboot". The
 #                                            bootloader itself is not in the
 #                                            recovery: it comes from the
@@ -65,8 +68,17 @@ KERNEL_PART_SIZE=$("$HERE/partitions/max_image_size.sh" "$MODEL" kernel2)
 echo "=== staging ${STAGE#"$HERE"/}"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
+# the player's table, then one for each partitions/<model>-<variant>.txt
+# (another flash chip): the recovery takes the player's if it is one of them
 python3 "$HERE/partitions/mkparttable.py" "$PARTS" "$STAGE/partition-table.bin"
-md5sum "$STAGE/partition-table.bin" | cut -d' ' -f1 >"$STAGE/partition-table.bin.md5"
+for txt in "$HERE/partitions/$MODEL"-*.txt; do
+	[ -f "$txt" ] || continue
+	python3 "$HERE/partitions/mkparttable.py" "$txt" \
+		"$STAGE/partition-table-$(basename "$txt" .txt | sed "s/^$MODEL-//").bin"
+done
+for t in "$STAGE"/partition-table*.bin; do
+	md5sum "$t" | cut -d' ' -f1 >"$t.md5"
+done
 
 # One fakeroot session, so the owners, modes and device nodes of the tarball
 # reach the image as Buildroot made them.
@@ -79,7 +91,7 @@ fakeroot -- sh -e -c '
 	tar -xf "$2" -C "$R"
 	install -m 0755 "$3" "$R/usr/bin/zees_recovery"
 	mkdir -p "$R/usr/share/zees-recovery"
-	install -m 0644 "$1/partition-table.bin" "$1/partition-table.bin.md5" "$R/usr/share/zees-recovery/"
+	install -m 0644 "$1"/partition-table*.bin "$1"/partition-table*.bin.md5 "$R/usr/share/zees-recovery/"
 	mksquashfs "$R" "$4" -comp zstd -Xcompression-level 19 -b 131072 -noappend -no-progress >"$1/mksquashfs.log"
 ' sh "$STAGE" "$TAR" "$APP" "$OUT" || { cat "$STAGE/mksquashfs.log" >&2 2>/dev/null; die "packing failed"; }
 

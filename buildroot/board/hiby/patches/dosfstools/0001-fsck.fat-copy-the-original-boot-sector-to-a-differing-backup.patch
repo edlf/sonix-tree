@@ -1,0 +1,70 @@
+From: Sonix firmware
+Subject: [PATCH] fsck.fat: copy the original boot sector to a differing backup by default
+
+On FAT32, a boot sector that differs from its backup was reported and
+left alone unless fsck.fat was run interactively, so `fsck.fat -a` --
+what the player runs on a card that was not unmounted cleanly -- never
+fixed it and reported it again on every run. Take the original by
+default, as the first choice offered interactively already does.
+
+read_boot() has already checked the original by then; a sector it could
+not make sense of stops fsck.fat before this point.
+
+The dirty bit is masked out of the comparison and out of the copy. The
+kernel sets it in the original alone while the volume is mounted, so
+every dirty card differed from its backup by that bit only, and a backup
+copied with it set would differ again as soon as check_dirty_bits()
+cleared the original.
+
+---
+--- a/src/boot.c
++++ b/src/boot.c
+@@ -294,8 +294,17 @@
+ 	    return;
+     }
+ 
++    /* The backup is compared with, and refreshed from, the original as it
++     * is once the dirty bit is gone. The kernel sets that bit in the
++     * original alone while the volume is mounted, and check_dirty_bits()
++     * clears it later, so it is no difference worth reporting, and a
++     * backup copied with it would differ from the original as soon as it
++     * is cleared. */
++    struct boot_sector clean = *b;
++    clean.boot_flags &= ~FAT_STATE_DIRTY;
++
+     fs_read(fs->backupboot_start, sizeof(b2), &b2);
+-    if (memcmp(b, &b2, sizeof(b2)) != 0) {
++    if (memcmp(&clean, &b2, sizeof(b2)) != 0) {
+ 	/* there are any differences */
+ 	uint8_t *p, *q;
+ 	int i, pos, first = 1;
+@@ -304,11 +313,11 @@
+ 	printf("There are differences between boot sector and its backup.\n");
+ 	printf("This is mostly harmless. Differences: (offset:original/backup)\n  ");
+ 	pos = 2;
+-	for (p = (uint8_t *) b, q = (uint8_t *) & b2, i = 0; i < sizeof(b2);
++	for (p = (uint8_t *) & clean, q = (uint8_t *) & b2, i = 0; i < sizeof(b2);
+ 	     ++p, ++q, ++i) {
+ 	    if (*p != *q) {
+ 		sprintf(buf, "%s%u:%02x/%02x", first ? "" : ", ",
+-			(unsigned)(p - (uint8_t *) b), *p, *q);
++			(unsigned)(p - (uint8_t *) & clean), *p, *q);
+ 		if (pos + strlen(buf) > 78)
+ 		    printf("\n  "), pos = 2;
+ 		printf("%s", buf);
+@@ -318,13 +327,13 @@
+ 	}
+ 	printf("\n");
+ 
+-	switch (get_choice(3, "  Not automatically fixing this.",
++	switch (get_choice(1, "  Copying original to backup.",
+ 			   3,
+ 			   1, "Copy original to backup",
+ 			   2, "Copy backup to original",
+ 			   3, "No action")) {
+ 	case 1:
+-	    fs_write(fs->backupboot_start, sizeof(*b), b);
++	    fs_write(fs->backupboot_start, sizeof(clean), &clean);
+ 	    break;
+ 	case 2:
+ 	    fs_write(0, sizeof(b2), &b2);
