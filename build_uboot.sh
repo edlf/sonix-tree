@@ -25,8 +25,10 @@
 # U-Boot (mainline, uboot/) is built out of tree with its own defconfig
 # (hiby_<model>_defconfig) in build/uboot-mainline-<model>: the SPL
 # (spl/u-boot-spl.bin, which must end before the partition table at 0x5800)
-# and U-Boot proper (u-boot.bin, at 0x6800, where the SPL loads it from) make
-# up the image:
+# and U-Boot proper (at 0x6800, where the SPL loads it from) make up the
+# image. U-Boot proper is u-boot-lzma.bin, LZMA packed behind a stub that
+# unpacks it (uboot/board/hiby/x1600/zboot), or the plain u-boot.bin when the
+# defconfig has CONFIG_HIBY_UBOOT_LZMA off:
 #
 #   0x0000  the SPL, padded with 0xff
 #   0x5800  the partition table: blank (0xff), or partitions/<model>.txt's
@@ -124,7 +126,11 @@ build_uboot() {
 		logged "$log" "${mk[@]}" -j"$JOBS" all
 	)
 
-	local spl=$obj/spl/u-boot-spl.bin proper=$obj/u-boot.bin
+	local spl=$obj/spl/u-boot-spl.bin proper=$obj/u-boot.bin packed=
+	if grep -q '^CONFIG_HIBY_UBOOT_LZMA=y' "$obj/.config"; then
+		proper=$obj/u-boot-lzma.bin
+		packed=", unpacked $(stat -c %s "$obj/u-boot.bin")"
+	fi
 	[ -f "$spl" ] || die "[$model] no $spl: $defconfig must build the SPL (CONFIG_SPL)"
 	[ -f "$proper" ] || die "[$model] no $proper"
 	[ "$(head -c 8 "$spl" | od -An -tx1 | tr -d ' \n')" = 060504030255aa55 ] ||
@@ -135,15 +141,18 @@ build_uboot() {
 	[ "$spl_size" -le "$SPL_MAX" ] ||
 		die "[$model] the SPL is $spl_size bytes, past the partition table at 0x5800"
 	[ "$proper_size" -le $((PART_SIZE - UBOOT_OFF)) ] ||
-		die "[$model] u-boot.bin is $proper_size bytes, more than the $((PART_SIZE - UBOOT_OFF)) after 0x6800"
+		die "[$model] $(basename "$proper") is $proper_size bytes, more than the $((PART_SIZE - UBOOT_OFF)) after 0x6800"
 
 	# SPL, a blank table area (0xff), U-Boot proper at 0x6800
 	cp "$spl" "$image"
 	pad_ff "$image" "$UBOOT_OFF"
 	cat "$proper" >>"$image"
+	# how the recovery tells this bootloader from the stock one
+	# (recovery/src/bootloader.c); in a packed image only the SPL shows it
+	grep -qaF ota:fastboot "$image" || die "[$model] no \"ota:fastboot\" in $image"
 	local size
 	size=$(stat -c %s "$image")
-	echo "  $(basename "$image"): $size bytes (SPL $spl_size, U-Boot $proper_size of $((PART_SIZE - UBOOT_OFF)))"
+	echo "  $(basename "$image"): $size bytes (SPL $spl_size, U-Boot $proper_size of $((PART_SIZE - UBOOT_OFF))$packed)"
 
 	# u-boot-hiby_<model>.bin: a copy with the table generated from
 	# partitions/<model>.txt; u-boot-hiby_<model>-<variant>.bin, one for
