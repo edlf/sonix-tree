@@ -7,7 +7,10 @@
 # one volume filling it, so the first start after either has a /usr/data.
 # One that is attached but cannot be mounted is erased and made again, once:
 # the player cannot run without /usr/data, and the stock firmware did the
-# same. Zee's Recovery never does this (its S21userdata only mounts).
+# same. Zee's Recovery never does this (its S21userdata only mounts), nor does
+# a system started from the microSD card: userdata is the flash system's too,
+# and the fault may be the card's kernel. That one gets an empty DIR in
+# memory instead, until it is switched off.
 
 part=$1
 dir=$2
@@ -55,6 +58,21 @@ attach_and_mount() {
 
 grep -q " ${dir%/} ubifs " /proc/mounts && exit 0
 attach_and_mount && exit 0
+
+# The root fs is on a card: its device, as MAJOR:MINOR, is an mmcblk.
+root_on_card() {
+	root=$(mountpoint -d /) || return 1
+	case "$(readlink "/sys/dev/block/$root")" in
+	*/mmcblk*) return 0 ;;
+	esac
+	return 1
+}
+
+if root_on_card; then
+	echo "mount_ubifs: $part cannot be mounted: left as it is, $dir is in memory"
+	mount -t tmpfs -o size=8m,mode=0755 tmpfs "$dir"
+	exit
+fi
 
 echo "mount_ubifs: $part cannot be mounted: erasing it and starting again"
 umount "$dir" 2>/dev/null

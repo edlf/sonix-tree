@@ -66,6 +66,25 @@ not finish), the player starts the recovery after flashing; `--erase-ota`
 makes the next boot the system (it also clears the boot logo choice). Both
 scripts take `r3proii` too, and `--no-reboot` to stay in fastboot.
 
+## A system on the microSD card
+
+The bootloader's "Boot from microSD" starts a system from two partitions at
+the end of the card, after the music's: a small FAT one with `xImage` (the
+kernel) and `cmdline.txt` (its arguments, to edit at will), then the root fs,
+the squashfs image written straight to its partition. Kernel and root fs are
+the ones `pack_firmware.sh` makes for flash.
+
+```
+sudo ./make_sd_system.sh r1 /dev/sdX            # adds the partitions in the free space at the
+                                                # end of the card, or updates the ones there
+sudo ./make_sd_system.sh --format r1 /dev/sdX   # erases the card: music (exFAT) + system
+```
+
+Then hold Volume down at power-on and pick "Boot from microSD". It is
+started by hand each time: any other start is the system in flash. Both use
+the same `/usr/data`; if the card's system cannot mount it, it runs without
+it and never erases it. The card has to stay in while it runs.
+
 ## Release zips
 
 Per player, a zip with everything fastboot writes, and one each for the
