@@ -37,42 +37,31 @@
 # build/br-dl. The first build compiles the toolchain and takes an hour or
 # more; it wants about 8 GB of disk.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BR_VERSION=2026.11
 BR_SHA256=55ca95e9c864403ebd87e346110a68d8c079644e9922cd886872674e4797d616
 BR_TARBALL=buildroot-$BR_VERSION.tar.xz
 BR_URL=https://buildroot.org/downloads/$BR_TARBALL
 
-BUILD=$HERE/build
 DL=$BUILD/br-dl
 SRC=$BUILD/buildroot-$BR_VERSION
 OUT=$BUILD/buildroot-out
 EXTERNAL=$HERE/buildroot
 DEFCONFIG=sonix_hiby_defconfig
-RESULT=$HERE/output/rootfs
+RESULT=$OUTPUT/rootfs
 VARIANT=firmware
 
-die() { echo "error: $*" >&2; exit 1; }
-
 case "${1:-}" in
--h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
---recovery)
+-h|--help) usage ;;
+--recovery|--devtools)
+	VARIANT=${1#--}
 	shift
-	# The recovery's config uses the firmware build's toolchain.
+	# Its config uses the firmware build's toolchain.
 	[ -x "$OUT/host/bin/mipsel-buildroot-linux-gnu-gcc" ] || "$0" toolchain
-	DEFCONFIG=sonix_recovery_defconfig
-	OUT=$BUILD/buildroot-recovery-out
-	RESULT=$HERE/output/recovery-rootfs
-	VARIANT=recovery
-	;;
---devtools)
-	shift
-	[ -x "$OUT/host/bin/mipsel-buildroot-linux-gnu-gcc" ] || "$0" toolchain
-	DEFCONFIG=sonix_devtools_defconfig
-	OUT=$BUILD/buildroot-devtools-out
-	RESULT=$HERE/output/devtools-rootfs
-	VARIANT=devtools
+	DEFCONFIG=sonix_${VARIANT}_defconfig
+	OUT=$BUILD/buildroot-$VARIANT-out
+	RESULT=$OUTPUT/$VARIANT-rootfs
 	;;
 esac
 

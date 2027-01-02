@@ -37,33 +37,27 @@
 #                              kernel modules and their scripts
 #   <model>_original.upt       original_firmware/<model>(...).upt, as it is
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PACKER_SRC=$HERE/sonix-player/sonix-packer
-STAGE=$HERE/build/pack
-OUTPUT=$HERE/output
-# model in output/ and original_firmware/ | folder name in the packer
-ALL_MODELS=("r1|R1" "r3proii|R3PII")
+STAGE=$BUILD/pack
+# the players' folder names in the packer
+declare -A PACKER_DIR=([r1]=R1 [r3proii]=R3PII)
 
-die() { echo "error: $*" >&2; exit 1; }
-
-WANT=()
+MODELS=()
 DEV=0
 while [ $# -gt 0 ]; do
 	case "$1" in
-	-h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+	-h|--help) usage ;;
 	--dev) DEV=1 ;;
-	r1|r3proii) WANT+=("$1") ;;
-	*) die "unknown argument: $1 (see --help)" ;;
+	*) model_arg "$1" ;;
 	esac
 	shift
 done
-MODELS=()
-for entry in "${ALL_MODELS[@]}"; do
-	if [ ${#WANT[@]} -eq 0 ] || [[ " ${WANT[*]} " == *" ${entry%%|*} "* ]]; then
-		MODELS+=("$entry")
-	fi
-done
+# without a stock firmware a player that was named is an error, the others are
+# left out
+NAMED=1
+[ ${#MODELS[@]} -gt 0 ] || { MODELS=("${ALL_MODELS[@]}"); NAMED=0; }
 
 [ -f "$PACKER_SRC/sonix_firmware_packer.sh" ] || die "no packer in $PACKER_SRC"
 PLAYER_BINS=(sonix_player sonix_launch sonix_logo)
@@ -83,9 +77,8 @@ for f in "${PLAYER_BINS[@]}"; do
 	tar -tf "$BASE_ROOTFS" "./usr/bin/$f" >/dev/null 2>&1 ||
 		die "$ROOTFS_NAME has no usr/bin/$f: rebuild it with ./build_rootfs.sh (BR2_PACKAGE_SONIX_PLAYER)"
 done
-for tool in rsync 7z; do
-	command -v $tool >/dev/null || die "$tool is needed"
-done
+need_tool rsync
+need_tool 7z
 
 echo "=== staging the packer in build/pack"
 mkdir -p "$STAGE"
@@ -104,21 +97,18 @@ rm -f "$STAGE"/kernel/*
 mkdir -p "$STAGE/kernel"
 
 packed=()
-for entry in "${MODELS[@]}"; do
-	IFS='|' read -r model dir <<<"$entry"
+for model in "${MODELS[@]}"; do
+	dir=${PACKER_DIR[$model]}
 	kdir=$OUTPUT/$model
-	shopt -s nullglob
-	stock=("$HERE/original_firmware/$model("*").upt" "$HERE/original_firmware/$model.upt")
-	shopt -u nullglob
-	if [ ${#stock[@]} -eq 0 ]; then
+	if ! stock=$(stock_firmware "$model"); then
 		echo "[$model] no original_firmware/$model(...).upt: skipped"
-		[ ${#WANT[@]} -eq 0 ] || die "[$model] cannot be packed without its stock firmware"
+		[ $NAMED = 0 ] || die "[$model] cannot be packed without its stock firmware"
 		continue
 	fi
-	[ -f "$kdir/xImage" ] && [ -f "$kdir/module_driver/driver_default_init_script.sh" ] ||
+	has_kernel "$model" ||
 		die "[$model] no kernel in output/$model: run ./build_kernel.sh $model"
-	echo "[$model] stock firmware: $(basename "${stock[0]}")"
-	cp "${stock[0]}" "$STAGE/${model}_original.upt"
+	echo "[$model] stock firmware: $(basename "$stock")"
+	cp "$stock" "$STAGE/${model}_original.upt"
 	cp "$kdir/xImage" "$STAGE/kernel/xImage-$dir"
 
 	md=$STAGE/assets/$dir/module_driver

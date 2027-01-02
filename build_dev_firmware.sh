@@ -27,22 +27,19 @@
 #                              kernel-system-dev.xImage and
 #                              rootfs-system-dev.squashfs beside it
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-BASE=$HERE/output/rootfs/rootfs.tar
-TOOLS=$HERE/output/devtools-rootfs/rootfs.tar
-DEV_DIR=$HERE/output/rootfs-dev
+BASE=$OUTPUT/rootfs/rootfs.tar
+TOOLS=$OUTPUT/devtools-rootfs/rootfs.tar
+DEV_DIR=$OUTPUT/rootfs-dev
 DEV=$DEV_DIR/rootfs.tar
 # what is taken out of the devtools root fs
 TOOL_FILES=(./usr/sbin/i2cdetect ./usr/sbin/i2cdump ./usr/sbin/i2cget ./usr/sbin/i2cset
 	./usr/sbin/i2ctransfer)
 TOOL_LIBS='./usr/lib/libi2c.so*'
 
-die() { echo "error: $*" >&2; exit 1; }
-step() { echo; echo "##### $*"; }
-
 case "${1:-}" in
--h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+-h|--help) usage ;;
 esac
 
 step "1/4 the normal firmware"
@@ -52,7 +49,7 @@ step "2/4 the developer tools"
 "$HERE/build_rootfs.sh" --devtools
 
 step "3/4 the developer root fs"
-work=$(mktemp -d "$HERE/build/devtools.XXXXXX")
+work=$(mktemp -d "$BUILD/devtools.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 tar -xf "$TOOLS" -C "$work" --wildcards "${TOOL_FILES[@]}" "$TOOL_LIBS" ||
 	die "output/devtools-rootfs/rootfs.tar lacks the i2c-tools files"
@@ -70,6 +67,6 @@ step "4/4 packing the developer firmware"
 "$HERE/pack_firmware.sh" --dev
 
 echo
-for upt in "$HERE"/output/*/*-dev.upt; do
+for upt in "$OUTPUT"/*/*-dev.upt; do
 	echo "done: ${upt#"$HERE"/}"
 done

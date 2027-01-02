@@ -32,31 +32,25 @@
 #
 # Nothing in this script touches a device.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-
-die() { echo "error: $*" >&2; exit 1; }
-step() { echo; echo "##### $*"; }
-
-JOBS=$(nproc)
 UBOOT=1
 MODELS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--no-uboot) UBOOT=0 ;;
-	--jobs) [ $# -ge 2 ] || die "--jobs needs a number"; JOBS=$2; shift ;;
-	-h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
-	r1|r3proii) MODELS+=("$1") ;;
-	*) die "unknown argument: $1 (see --help)" ;;
+	--jobs) jobs_arg "$@"; shift ;;
+	-h|--help) usage ;;
+	*) model_arg "$1" ;;
 	esac
 	shift
 done
-[ ${#MODELS[@]} -gt 0 ] || MODELS=(r1 r3proii)
-command -v zip >/dev/null || die "zip is needed"
+[ ${#MODELS[@]} -gt 0 ] || MODELS=("${ALL_MODELS[@]}")
+need_tool zip
 
 for MODEL in "${MODELS[@]}"; do
 	# a zip from an earlier build must not outlive a failed one
-	rm -f "$HERE/output/$MODEL/recovery-hiby_$MODEL.zip"
+	rm -f "$OUTPUT/$MODEL/recovery-hiby_$MODEL.zip"
 	step "[$MODEL] 1/4 kernel"
 	"$HERE/build_kernel.sh" --jobs "$JOBS" "$MODEL"
 	step "[$MODEL] 2/4 U-Boot"
@@ -72,11 +66,11 @@ step "3/4 root fs and app"
 "$HERE/build_rootfs.sh" --recovery
 
 for MODEL in "${MODELS[@]}"; do
-	OUT=$HERE/output/$MODEL
+	OUT=$OUTPUT/$MODEL
 	step "[$MODEL] 4/4 image"
 	"$HERE/pack_recovery.sh" "$MODEL"
 	zip=$OUT/recovery-hiby_$MODEL.zip
-	zip -q -j -X "$zip" "$OUT/kernel2-recovery.xImage" "$OUT/rootfs2-recovery.squashfs"
+	zip_flat "$zip" "$OUT/kernel2-recovery.xImage" "$OUT/rootfs2-recovery.squashfs"
 	echo "  -> output/$MODEL/$(basename "$zip")"
 done
 

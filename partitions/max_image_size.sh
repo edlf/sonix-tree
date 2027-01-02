@@ -15,14 +15,13 @@
 # build_kernel.sh (kernel), pack_firmware.sh (kernel and rootfs, for the
 # player's packer) and pack_recovery.sh (kernel2 and rootfs2) check against it.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
 ERASE_BLOCK=$((0x20000))
 RESERVE_BLOCKS=2
 
-die() { echo "error: $*" >&2; exit 1; }
-
 [ $# -eq 2 ] || die "usage: $0 MODEL PARTITION"
-txt=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$1.txt
+txt=$HERE/partitions/$1.txt
 [ -f "$txt" ] || die "no partitions/$1.txt"
 hex=$(awk -v p="$2" '$1 == p { print $3; exit }' "$txt")
 [ -n "$hex" ] || die "no partition $2 in partitions/$1.txt"

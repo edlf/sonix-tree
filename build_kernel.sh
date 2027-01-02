@@ -36,56 +36,40 @@
 # on the PATH, else the GCC that Buildroot builds for the root fs (see
 # mips_toolchain.sh). Not the Ingenic SDK's GCC 7.2.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 KSRC=$HERE/kernel
 
 # Modules built but left out of module_driver/, so not in the root fs: in
 # output/<model>/modules/ only, to copy to the player by hand. i2c-dev gives
 # user space the raw I2C buses (/dev/i2c-N); nothing on the player needs it.
 NOT_SHIPPED=(i2c-dev.ko)
-BUILD=$HERE/build
-OUTPUT=$HERE/output
 KERNEL_TOOLCHAIN=${KERNEL_TOOLCHAIN:-}
-ALL_MODELS=(r1 r3proii)
 
-JOBS=$(nproc)
 WITH_UBOOT=0
 BATTERY_4V2=0
 MODELS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
-	--jobs) [ $# -ge 2 ] || { echo "--jobs needs a number" >&2; exit 2; }; JOBS=$2; shift ;;
+	--jobs) jobs_arg "$@"; shift ;;
 	--with-uboot) WITH_UBOOT=1 ;;
 	--battery-4v2) BATTERY_4V2=1 ;;
-	-h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
-	r1|r3proii) MODELS+=("$1") ;;
-	*) echo "unknown argument: $1 (models: ${ALL_MODELS[*]})" >&2; exit 2 ;;
+	-h|--help) usage ;;
+	*) model_arg "$1" ;;
 	esac
 	shift
 done
 [ ${#MODELS[@]} -gt 0 ] || MODELS=("${ALL_MODELS[@]}")
-
-die() { echo "error: $*" >&2; exit 1; }
-# runs a command with its output in a log; on failure shows the end of it
-logged() {
-	local log=$1; shift
-	if ! "$@" >>"$log" 2>&1; then
-		echo "  failed, the end of $log:" >&2
-		tail -25 "$log" >&2
-		return 1
-	fi
-}
 
 # --- checks -------------------------------------------------------------------
 . "$HERE/mips_toolchain.sh"
 mips_toolchain KERNEL_TOOLCHAIN
 [ -f "$KSRC/Makefile" ] && [ -d "$KSRC/module_drivers" ] || die "no Sonix kernel in $KSRC"
 # The kernel/ Makefile says which version it is
-KVER=$(sed -n 's/^VERSION = //p; s/^PATCHLEVEL = //p' "$KSRC/Makefile" | paste -sd.)
+KVER=$(kernel_version)
 [[ "$KVER" =~ ^[0-9]+\.[0-9]+$ ]] || die "no kernel version in $KSRC/Makefile"
-[ ! -f "$KSRC/.config" ] || die "$KSRC has a .config: the build is out of tree, run 'make mrproper' there first"
-command -v strings >/dev/null || die "strings (binutils) is needed"
+built_outside "$KSRC"
+need_tool strings "(binutils)"
 
 # The largest xImage the kernel partition takes: its size in
 # partitions/<model>.txt less the blocks kept for bad ones
@@ -118,8 +102,7 @@ build_kernel() {
 
 	local ximage=$obj/arch/mips/boot/zcompressed/xImage
 	[ -f "$ximage" ] || die "[$model] no $ximage"
-	[ "$(head -c 4 "$ximage" | od -An -tx1 | tr -d ' \n')" = 27051956 ] ||
-		die "[$model] $ximage is not a uImage"
+	is_uimage "$ximage" || die "[$model] $ximage is not a uImage"
 	local size max
 	size=$(stat -c %s "$ximage")
 	max=$(kernel_partition_size "$model")

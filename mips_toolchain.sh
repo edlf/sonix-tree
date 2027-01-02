@@ -1,6 +1,6 @@
-# Sourced by build_kernel.sh and build_uboot.sh: picks the MIPS GCC that
-# builds the kernel and U-Boot, and sets CROSS (the CROSS_COMPILE prefix,
-# a full path) and GCC.
+# Sourced by build_kernel.sh and build_uboot.sh, after common.sh: picks the
+# MIPS GCC that builds the kernel and U-Boot, and sets CROSS (the
+# CROSS_COMPILE prefix, a full path) and GCC.
 #
 #   mips_toolchain VAR_NAME
 #

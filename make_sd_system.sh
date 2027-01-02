@@ -33,8 +33,8 @@
 # in flash is not touched, but /usr/data (settings, pairings) is the same
 # userdata partition for both. The card has to stay in while it runs.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 LABEL=SONIX-SYS
 BOOT_SIZE=32
 SIZE=128
@@ -43,8 +43,6 @@ RESET_CMDLINE=0
 KERNEL=
 ROOTFS=
 ARGS=()
-
-die() { echo "error: $*" >&2; exit 1; }
 
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -58,7 +56,7 @@ while [ $# -gt 0 ]; do
 		--rootfs) ROOTFS=$2 ;;
 		esac
 		shift ;;
-	-h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+	-h|--help) usage ;;
 	-*) die "unknown argument: $1 (see --help)" ;;
 	*) ARGS+=("$1") ;;
 	esac
@@ -67,21 +65,20 @@ done
 [ ${#ARGS[@]} -eq 2 ] || die "usage: $0 [options] r1|r3proii /dev/sdX (see --help)"
 MODEL=${ARGS[0]}
 DISK=${ARGS[1]}
-case "$MODEL" in r1|r3proii) ;; *) die "unknown model: $MODEL (r1 or r3proii)" ;; esac
+is_model "$MODEL" || die "unknown model: $MODEL (${ALL_MODELS[*]})"
 [[ $SIZE =~ ^[0-9]+$ ]] && [ "$SIZE" -ge 64 ] && [ "$SIZE" -le 4096 ] || die "--size: 64 to 4096 (MiB)"
-KERNEL=${KERNEL:-$HERE/output/$MODEL/kernel-system.xImage}
-ROOTFS=${ROOTFS:-$HERE/output/$MODEL/rootfs-system.squashfs}
+KERNEL=${KERNEL:-$OUTPUT/$MODEL/kernel-system.xImage}
+ROOTFS=${ROOTFS:-$OUTPUT/$MODEL/rootfs-system.squashfs}
 
 # --- checks -------------------------------------------------------------------
-for f in "$KERNEL" "$ROOTFS"; do
-	[ -f "$f" ] || die "no $f: run ./pack_firmware.sh $MODEL"
-done
-[ "$(head -c 4 "$KERNEL" | od -An -tx1 | tr -d ' \n')" = 27051956 ] || die "$KERNEL is not a uImage"
-[ "$(head -c 4 "$ROOTFS")" = hsqs ] || die "$ROOTFS is not a squashfs image"
+need_file "$KERNEL" "./pack_firmware.sh $MODEL"
+need_file "$ROOTFS" "./pack_firmware.sh $MODEL"
+is_uimage "$KERNEL" || die "$KERNEL is not a uImage"
+is_squashfs "$ROOTFS" || die "$ROOTFS is not a squashfs image"
 kernel_size=$(stat -Lc %s "$KERNEL")
 rootfs_size=$(stat -Lc %s "$ROOTFS")
 for tool in sfdisk mkfs.fat lsblk blkid python3; do
-	command -v $tool >/dev/null || die "$tool is needed"
+	need_tool "$tool"
 done
 [ "$(id -u)" = 0 ] || die "run it as root (sudo)"
 [ -b "$DISK" ] || die "$DISK is not a block device"
@@ -124,6 +121,11 @@ wait_node() {
 # the partition N from the end, 1 the last: its line of table
 from_end() { table | tail -n +2 | tail -n "$1" | head -1; }
 label_of() { blkid -p -s LABEL -o value "$1" 2>/dev/null || true; }
+# before anything is changed on the card
+check_size() {
+	[ "$rootfs_size" -le $((SIZE * 1048576)) ] ||
+		die "--size $SIZE is too small for the root fs: $(((rootfs_size + 1048575) / 1048576)) needed"
+}
 
 sectors=$(cat "/sys/block/$name/size")
 boot_want=$((BOOT_SIZE * 2048))
@@ -132,7 +134,8 @@ want=$((boot_want + root_want))
 echo "card: $DISK, $((sectors / 2048)) MiB, $(cat "/sys/block/$name/device/model" 2>/dev/null || echo "no model name")"
 
 if [ "$FORMAT" = 1 ]; then
-	command -v mkfs.exfat >/dev/null || die "mkfs.exfat is needed (exfatprogs)"
+	need_tool mkfs.exfat "(exfatprogs)"
+	check_size
 	music=$((sectors - 2048 - want))
 	# 1 MiB steps, and the end of the card where the system's one ends
 	music=$((music / 2048 * 2048))
@@ -169,6 +172,7 @@ else
 		fi
 	fi
 	if [ $new = 1 ]; then
+		check_size
 		[ "$count" -le 2 ] || die "$DISK has $count partitions: two free primary entries are needed"
 		end=2048
 		[ "$count" = 0 ] || end=$(awk '{ print $2 + $3 }' <<<"$last")
@@ -186,7 +190,7 @@ read -r root_node _ root_sectors _ <<<"$(from_end 1)"
 wait_node "$node"
 wait_node "$root_node"
 [ "$rootfs_size" -le $((root_sectors * 512)) ] ||
-	die "$root_node is too small: $((rootfs_size / 1048576 + 1)) MiB needed"
+	die "$root_node is too small: $(((rootfs_size + 1048575) / 1048576)) MiB needed"
 [ $new = 0 ] || mkfs.fat -F 16 -n "$LABEL" "$node" >/dev/null
 
 # --- the files ----------------------------------------------------------------

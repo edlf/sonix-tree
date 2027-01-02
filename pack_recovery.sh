@@ -35,30 +35,27 @@
 #   fastboot flash rootfs2 output/<model>/rootfs2-recovery.squashfs
 # Nothing in this script touches a device.
 set -euo pipefail
-
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-
-die() { echo "error: $*" >&2; exit 1; }
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 [ $# -eq 1 ] || die "usage: $0 r1|r3proii"
 MODEL=$1
-case $MODEL in r1|r3proii) ;; *) die "unknown model: $MODEL" ;; esac
+is_model "$MODEL" || die "unknown model: $MODEL"
 
-BASE=$HERE/output/recovery-rootfs
+BASE=$OUTPUT/recovery-rootfs
 TAR=$BASE/rootfs.tar
 APP=$BASE/zees_recovery-$MODEL
-XIMAGE=$HERE/output/$MODEL/xImage
-STAGE=$HERE/build/recovery-$MODEL
-OUT=$HERE/output/$MODEL/rootfs2-recovery.squashfs
-KOUT=$HERE/output/$MODEL/kernel2-recovery.xImage
+XIMAGE=$OUTPUT/$MODEL/xImage
+STAGE=$BUILD/recovery-$MODEL
+OUT=$OUTPUT/$MODEL/rootfs2-recovery.squashfs
+KOUT=$OUTPUT/$MODEL/kernel2-recovery.xImage
 PARTS=$HERE/partitions/$MODEL.txt
 
 for c in mksquashfs fakeroot python3; do
-	command -v $c >/dev/null || die "$c is needed"
+	need_tool "$c"
 done
-[ -f "$TAR" ] || die "no ${TAR#"$HERE"/}: run ./build_rootfs.sh --recovery"
-[ -f "$APP" ] || die "no ${APP#"$HERE"/}: run ./build_rootfs.sh --recovery"
-[ -f "$XIMAGE" ] || die "no ${XIMAGE#"$HERE"/}: run ./build_kernel.sh $MODEL"
+need_file "$TAR" "./build_rootfs.sh --recovery"
+need_file "$APP" "./build_rootfs.sh --recovery"
+need_file "$XIMAGE" "./build_kernel.sh $MODEL"
 [ -f "$PARTS" ] || die "no ${PARTS#"$HERE"/}"
 # the largest images the partitions take
 PART_SIZE=$("$HERE/partitions/max_image_size.sh" "$MODEL" rootfs2)

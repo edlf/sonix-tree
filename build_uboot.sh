@@ -44,51 +44,35 @@
 # with), else the GCC that Buildroot builds for the root fs (see
 # mips_toolchain.sh).
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 USRC=$HERE/uboot
-BUILD=$HERE/build
-OUTPUT=$HERE/output
 UBOOT_TOOLCHAIN=${UBOOT_TOOLCHAIN:-}
-ALL_MODELS=(r1 r3proii)
 
-JOBS=$(nproc)
 OVERCLOCK=0
 MODELS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
-	--jobs) JOBS=$2; shift ;;
+	--jobs) jobs_arg "$@"; shift ;;
 	--overclock) OVERCLOCK=1200 ;;
 	--overclock=*) OVERCLOCK=${1#--overclock=}
 		[[ $OVERCLOCK =~ ^[0-9]+$ ]] && [ "$OVERCLOCK" -ge 1104 ] && [ "$OVERCLOCK" -le 2000 ] &&
 			[ $((OVERCLOCK % 8)) = 0 ] ||
-			{ echo "--overclock=MHZ: 1104 to 2000, a multiple of 8" >&2; exit 2; } ;;
-	-h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
-	r1|r3proii) MODELS+=("$1") ;;
-	*) echo "unknown argument: $1 (models: ${ALL_MODELS[*]})" >&2; exit 2 ;;
+			die "--overclock=MHZ: 1104 to 2000, a multiple of 8" ;;
+	-h|--help) usage ;;
+	*) model_arg "$1" ;;
 	esac
 	shift
 done
 [ ${#MODELS[@]} -gt 0 ] || MODELS=("${ALL_MODELS[@]}")
-
-die() { echo "error: $*" >&2; exit 1; }
-# runs a command with its output in a log; on failure shows the end of it
-logged() {
-	local log=$1; shift
-	if ! "$@" >>"$log" 2>&1; then
-		echo "  failed, the end of $log:" >&2
-		tail -25 "$log" >&2
-		return 1
-	fi
-}
 
 # --- checks -------------------------------------------------------------------
 . "$HERE/mips_toolchain.sh"
 mips_toolchain UBOOT_TOOLCHAIN
 [ -f "$USRC/Makefile" ] && [ -d "$USRC/board/hiby/x1600" ] ||
 	die "no mainline U-Boot with the HiBy boards in $USRC (git submodule update --init?)"
-[ ! -f "$USRC/.config" ] || die "$USRC has a .config: the build is out of tree, run 'make mrproper' there first"
-command -v zip >/dev/null || die "zip is needed"
+built_outside "$USRC"
+need_tool zip
 
 # --- U-Boot -------------------------------------------------------------------
 SPL_MAX=$((0x5800))		# the partition table from there
@@ -133,7 +117,7 @@ build_uboot() {
 	fi
 	[ -f "$spl" ] || die "[$model] no $spl: $defconfig must build the SPL (CONFIG_SPL)"
 	[ -f "$proper" ] || die "[$model] no $proper"
-	[ "$(head -c 8 "$spl" | od -An -tx1 | tr -d ' \n')" = 060504030255aa55 ] ||
+	[ "$(hex_head "$spl" 8)" = 060504030255aa55 ] ||
 		die "[$model] $spl does not start with the boot ROM header"
 	local spl_size proper_size
 	spl_size=$(stat -c %s "$spl")
@@ -197,8 +181,7 @@ zip_uboot() {
 		[ -f "$f" ] && [ "$f" != "$out/u-boot-hiby_$model-cloner.bin" ] && files+=("$f")
 	done
 	files+=("$out/u-boot-hiby_$model-cloner.bin")
-	rm -f "$zip"
-	zip -q -j -X "$zip" "${files[@]}"
+	zip_flat "$zip" "${files[@]}"
 	echo "  $(basename "$zip"): $(cd "$out" && basename -a "${files[@]}" | tr '\n' ' ')"
 }
 

@@ -21,9 +21,9 @@
 # recompiled where it has to be. The linked programs are removed too: with
 # fewer objects and none of them newer, make would otherwise not relink
 # them, and the old player, audiobooks and all, would be installed again.
-set -e
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SRC=$HERE/sonix-player/sonix-player
 DRY=
 REBUILD=
@@ -32,12 +32,12 @@ for a in "$@"; do
 	case "$a" in
 	-n|--dry-run) DRY=1 ;;
 	--rebuild) REBUILD=1 ;;
-	-h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
-	*) echo "error: unknown option $a" >&2; exit 1 ;;
+	-h|--help) usage ;;
+	*) die "unknown option: $a (see --help)" ;;
 	esac
 done
 
-[ -f "$SRC/Makefile" ] || { echo "error: no checkout at $SRC" >&2; exit 1; }
+[ -f "$SRC/Makefile" ] || die "no checkout at $SRC"
 
 # What the .mk keeps out of the copy, what Buildroot keeps out of every
 # copy (RSYNC_VCS_EXCLUSIONS), and what Buildroot and the package's hooks
@@ -54,10 +54,10 @@ EXCLUDES=(
 )
 
 found=
-for B in "$HERE"/build/buildroot-*out/build/sonix-player-custom; do
+for B in "$BUILD"/buildroot-*out/build/sonix-player-custom; do
 	[ -d "$B" ] || continue
 	found=1
-	echo "== ${B#$HERE/}"
+	echo "== ${B#"$HERE"/}"
 
 	# --existing with --ignore-existing copies nothing: rsync only deletes.
 	stale=$(rsync -r --delete --existing --ignore-existing --dry-run \

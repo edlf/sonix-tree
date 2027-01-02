@@ -79,28 +79,25 @@
 # busy flag is cleared. The bootloader is only written when asked for
 # ("uboot"): it is the one image a failed write leaves nothing to boot from.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-OUTDIR=$HERE/output/release
-
-die() { echo "error: $*" >&2; exit 1; }
+OUTDIR=$OUTPUT/release
 
 MODELS=()
 SOURCES=0
 LEGAL=0
 while [ $# -gt 0 ]; do
 	case "$1" in
-	-h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
-	r1|r3proii) MODELS+=("$1") ;;
+	-h|--help) usage ;;
 	--sources) SOURCES=1 LEGAL=1 ;;
 	--legal-info) LEGAL=1 ;;
-	*) die "unknown argument: $1 (see --help)" ;;
+	*) model_arg "$1" ;;
 	esac
 	shift
 done
-[ ${#MODELS[@]} -gt 0 ] || MODELS=(r1 r3proii)
-command -v zip >/dev/null || die "zip is needed"
-[ $SOURCES = 0 ] || command -v unsquashfs >/dev/null || die "unsquashfs is needed for --sources"
+[ ${#MODELS[@]} -gt 0 ] || MODELS=("${ALL_MODELS[@]}")
+need_tool zip
+[ $SOURCES = 0 ] || need_tool unsquashfs "for --sources"
 
 VERSION=$(git -C "$HERE" describe --always --dirty 2>/dev/null || date +%Y%m%d)
 
@@ -378,7 +375,7 @@ packaged=()
 skipped=()
 for model in "${MODELS[@]}"; do
 	case $model in r1) name=R1 ;; r3proii) name="R3 Pro II" ;; esac
-	out=$HERE/output/$model
+	out=$OUTPUT/$model
 	sys=("$out/kernel-system.xImage" "$out/rootfs-system.squashfs")
 	rec=("$out/kernel2-recovery.xImage" "$out/rootfs2-recovery.squashfs")
 	ub=("$out/u-boot-hiby_$model.bin" "$out/u-boot-hiby_$model-cloner.bin")
@@ -419,7 +416,7 @@ for model in "${MODELS[@]}"; do
 			skipped+=("$dir")
 			continue
 		fi
-		stage=$HERE/build/release/$dir
+		stage=$BUILD/release/$dir
 		rm -rf "$stage"
 		mkdir -p "$stage"
 		cp "${files[@]}" "$stage/"
@@ -438,18 +435,18 @@ for model in "${MODELS[@]}"; do
 done
 
 # --- legal-info ------------------------------------------------------------
-BR_OUT=$HERE/build/buildroot-out
-BR_REC_OUT=$HERE/build/buildroot-recovery-out
+BR_OUT=$BUILD/buildroot-out
+BR_REC_OUT=$BUILD/buildroot-recovery-out
 
 if [ $LEGAL = 1 ]; then
 	echo
 	echo "=== legal-info (firmware root fs)"
-	"$HERE/build_rootfs.sh" legal-info >"$HERE/build/legal-info.log" 2>&1 ||
+	"$HERE/build_rootfs.sh" legal-info >"$BUILD/legal-info.log" 2>&1 ||
 		die "./build_rootfs.sh legal-info failed: see build/legal-info.log"
 	echo "=== legal-info (recovery root fs)"
-	"$HERE/build_rootfs.sh" --recovery legal-info >"$HERE/build/legal-info-recovery.log" 2>&1 ||
+	"$HERE/build_rootfs.sh" --recovery legal-info >"$BUILD/legal-info-recovery.log" 2>&1 ||
 		die "./build_rootfs.sh --recovery legal-info failed: see build/legal-info-recovery.log"
-	grep -h '^WARNING\|^ERROR' "$HERE/build/legal-info.log" "$HERE/build/legal-info-recovery.log" |
+	grep -h '^WARNING\|^ERROR' "$BUILD/legal-info.log" "$BUILD/legal-info-recovery.log" |
 		grep -v 'Buildroot source code has not been saved\|no hash file for' | sort -u | sed 's/^/legal-info: /' >&2 || true
 fi
 
@@ -458,11 +455,6 @@ copy_legal_info() {
 	mkdir -p "$2"
 	cp -a "$1"/README "$1"/buildroot.config "$1"/manifest.csv "$1"/host-manifest.csv \
 		"$1"/licenses "$1"/host-licenses "$2/"
-}
-
-# kernel_version: kernel/'s VERSION.PATCHLEVEL
-kernel_version() {
-	sed -n 's/^VERSION = //p; s/^PATCHLEVEL = //p' "$HERE/kernel/Makefile" | paste -sd.
 }
 
 write_legal_readme() { # FILE
@@ -494,7 +486,7 @@ EOF
 
 if [ $LEGAL = 1 ]; then
 	legal=sonix-legal-info-$VERSION
-	lstage=$HERE/build/release/$legal
+	lstage=$BUILD/release/$legal
 	rm -rf "$lstage"
 	mkdir -p "$lstage/linux/LICENSES/preferred" "$lstage/linux/LICENSES/exceptions" "$lstage/u-boot" "$lstage/sonix-tree"
 	copy_legal_info "$BR_OUT/legal-info" "$lstage/buildroot-firmware"
@@ -507,7 +499,7 @@ if [ $LEGAL = 1 ]; then
 	write_legal_readme "$lstage/README.txt"
 	zip=$OUTDIR/$legal.zip
 	rm -f "$zip"
-	(cd "$HERE/build/release" && zip -q -r -X "$zip" "$legal")
+	(cd "$BUILD/release" && zip -q -r -X "$zip" "$legal")
 	echo "-> ${zip#"$HERE"/} ($(stat -c %s "$zip") bytes)"
 fi
 
@@ -574,7 +566,7 @@ if [ $SOURCES = 1 ]; then
 	done
 
 	br_version=$(sed -n 's/^BR_VERSION=//p' "$HERE/build_rootfs.sh")
-	ln "$HERE/build/br-dl/buildroot-$br_version.tar.xz" "$sstage/buildroot/" ||
+	ln "$BUILD/br-dl/buildroot-$br_version.tar.xz" "$sstage/buildroot/" ||
 		die "no build/br-dl/buildroot-$br_version.tar.xz: run ./build_rootfs.sh"
 	copy_sources "$BR_OUT/legal-info" "$sstage/buildroot/firmware"
 	copy_sources "$BR_REC_OUT/legal-info" "$sstage/buildroot/recovery"
@@ -595,14 +587,14 @@ if [ $SOURCES = 1 ]; then
 	eval "$(sed -n '/^STOCK_FILES=(/,/^)/p' "$packer")"
 	[ ${#STOCK_FILES[@]} -gt 0 ] || die "no STOCK_FILES in $packer"
 	hiby=sonix-hiby-files-$VERSION
-	hstage=$HERE/build/release/$hiby
+	hstage=$BUILD/release/$hiby
 	rm -rf "$hstage"
 	mkdir -p "$hstage"
 	hmade=()
 	for model in "${made[@]}"; do
-		sq=$HERE/build/release/squashfs-$model
+		sq=$BUILD/release/squashfs-$model
 		rm -rf "$sq"
-		unsquashfs -q -d "$sq" "$HERE/output/$model/rootfs-system.squashfs" lib/firmware >/dev/null
+		unsquashfs -q -d "$sq" "$OUTPUT/$model/rootfs-system.squashfs" lib/firmware >/dev/null
 		n=0
 		for pattern in "${STOCK_FILES[@]}" lib/firmware/hbc3000.fw; do
 			for f in "$sq"/$pattern; do
@@ -614,10 +606,10 @@ if [ $SOURCES = 1 ]; then
 			done
 		done
 		rm -rf "$sq"
-		stock=$(compgen -G "$HERE/original_firmware/$model(*).upt" || compgen -G "$HERE/original_firmware/$model.upt" || true)
-		stock=$(basename "${stock%%$'\n'*}" 2>/dev/null || true)
-		echo "    $model: $n files (stock firmware: ${stock:-?})"
-		echo "$model: ${stock:-?}" >>"$hstage/from.txt"
+		stock=$(stock_firmware "$model") || stock=?
+		stock=${stock##*/}
+		echo "    $model: $n files (stock firmware: $stock)"
+		echo "$model: $stock" >>"$hstage/from.txt"
 		hmade+=("$model")
 	done
 	if [ ${#hmade[@]} -gt 0 ]; then
@@ -640,7 +632,7 @@ original_firmware/).
 EOF
 		zip=$OUTDIR/$hiby.zip
 		rm -f "$zip"
-		(cd "$HERE/build/release" && zip -q -r -X "$zip" "$hiby")
+		(cd "$BUILD/release" && zip -q -r -X "$zip" "$hiby")
 		echo "-> ${zip#"$HERE"/} ($(stat -c %s "$zip") bytes)"
 	else
 		echo "warning: no player packaged: no HiBy files zip" >&2
