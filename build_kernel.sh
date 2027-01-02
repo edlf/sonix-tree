@@ -86,7 +86,7 @@ build_kernel() {
 	local mk=(make -C "$KSRC" O="$obj" ARCH=mips CROSS_COMPILE="$CROSS")
 	local common=$KSRC/module_drivers/userspace/common/module_driver
 	local userspace=$KSRC/module_drivers/userspace/$model/module_driver
-	echo "[$model] kernel $KVER, $("$GCC" --version | head -1)"
+	task "[$model] kernel $KVER, $("$GCC" --version | head -1)"
 	[ -f "$KSRC/arch/mips/configs/hiby_${model}_defconfig" ] || die "no hiby_${model}_defconfig in kernel/"
 	[ -f "$userspace/driver_default_init_script.sh" ] ||
 		die "no $userspace/driver_default_init_script.sh"
@@ -94,7 +94,7 @@ build_kernel() {
 	: >"$log"
 	logged "$log" "${mk[@]}" "hiby_${model}_defconfig"
 	if [ "$BATTERY_4V2" = 1 ]; then
-		echo "  for a 4.20 V battery (hiby_${model}-battery-4v2.dts)"
+		info "for a 4.20 V battery (hiby_${model}-battery-4v2.dts)"
 		logged "$log" "$KSRC/scripts/config" --file "$obj/.config" -e DT_HIBY_BATTERY_4V2
 		logged "$log" "${mk[@]}" olddefconfig
 	fi
@@ -121,7 +121,7 @@ build_kernel() {
 	want=$(sed 's|^kernel/||; s|\.o$|.ko|' "$order")
 	while IFS= read -r ko; do
 		rel=${ko#"$obj"/}
-		grep -qxF "$rel" <<<"$want" || { echo "  stale, deleted: $rel"; rm -f "$ko"; }
+		grep -qxF "$rel" <<<"$want" || { info "stale, deleted: $rel"; rm -f "$ko"; }
 	done < <(find "$obj" -name '*.ko')
 
 	rm -rf "$out/modules" && mkdir -p "$out/modules"
@@ -146,8 +146,8 @@ build_kernel() {
 		[[ " ${NOT_SHIPPED[*]} " == *" ${ko##*/} "* ]] || cp "$ko" "$out/module_driver/"
 	done
 
-	echo "  xImage $size bytes${max:+ of $max}, $(ls "$out/modules" | wc -l) modules${vermagic:+, vermagic $vermagic}"
-	echo "  module_driver/: $(ls "$out/module_driver" | tr '\n' ' ')"
+	result "$out/xImage" "${max:+of $max, }$(ls "$out/modules" | wc -l) modules${vermagic:+, vermagic $vermagic}"
+	info "module_driver/: $(ls "$out/module_driver" | tr '\n' ' ')"
 }
 
 for model in "${MODELS[@]}"; do
@@ -156,4 +156,3 @@ done
 if [ "$WITH_UBOOT" = 1 ]; then
 	"$HERE/build_uboot.sh" --jobs "$JOBS" "${MODELS[@]}"
 fi
-echo "done: $(for m in "${MODELS[@]}"; do printf 'output/%s ' "$m"; done)"

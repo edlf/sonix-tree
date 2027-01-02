@@ -131,7 +131,7 @@ sectors=$(cat "/sys/block/$name/size")
 boot_want=$((BOOT_SIZE * 2048))
 root_want=$((SIZE * 2048))
 want=$((boot_want + root_want))
-echo "card: $DISK, $((sectors / 2048)) MiB, $(cat "/sys/block/$name/device/model" 2>/dev/null || echo "no model name")"
+task "card: $DISK, $((sectors / 2048)) MiB, $(cat "/sys/block/$name/device/model" 2>/dev/null || echo "no model name")"
 
 if [ "$FORMAT" = 1 ]; then
 	need_tool mkfs.exfat "(exfatprogs)"
@@ -231,5 +231,5 @@ mount -t vfat -o ro "$node" "$mnt"
 cmp "$KERNEL" "$mnt/xImage" || die "the kernel on the card differs"
 cmp -n "$rootfs_size" "$ROOTFS" "$root_node" || die "the root fs on the card differs"
 umount "$mnt"
-echo "$node, $root_node: $([ $new = 1 ] && echo made || echo updated), $MODEL system on them"
-echo "hold Volume down at power-on, then \"Boot from microSD\""
+info "$node, $root_node: $([ $new = 1 ] && echo made || echo updated), $MODEL system on them"
+info "hold Volume down at power-on, then \"Boot from microSD\""

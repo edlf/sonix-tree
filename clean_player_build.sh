@@ -57,18 +57,18 @@ found=
 for B in "$BUILD"/buildroot-*out/build/sonix-player-custom; do
 	[ -d "$B" ] || continue
 	found=1
-	echo "== ${B#"$HERE"/}"
+	task "$B"
 
 	# --existing with --ignore-existing copies nothing: rsync only deletes.
 	stale=$(rsync -r --delete --existing --ignore-existing --dry-run \
 		--out-format='%n' "${EXCLUDES[@]}" "$SRC/" "$B/" |
 		sed -n 's/^deleting //p')
 	if [ -z "$stale" ]; then
-		echo "   nothing stale"
+		info "nothing stale"
 		continue
 	fi
-	echo "$stale" | sed 's/^/   /'
-	echo "   ($(echo "$stale" | grep -vc '/$') files)"
+	echo "$stale" | sed 's/^/  /'
+	info "($(echo "$stale" | grep -vc '/$') files)"
 	[ -n "$DRY" ] && continue
 
 	rsync -r --delete --existing --ignore-existing \
@@ -84,7 +84,7 @@ for B in "$BUILD"/buildroot-*out/build/sonix-player-custom; do
 		"$B/sonix_launch" "$B/sonix_logo" "$B/sonix_webcgi"
 done
 
-[ -n "$found" ] || echo "no Buildroot copy of the player: nothing to clean"
+[ -n "$found" ] || info "no Buildroot copy of the player: nothing to clean"
 
 if [ -n "$REBUILD" ] && [ -z "$DRY" ]; then
 	exec "$HERE/build_rootfs.sh" sonix-player-rebuild

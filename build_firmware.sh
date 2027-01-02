@@ -51,11 +51,11 @@ for model in "${ALL_MODELS[@]}"; do
 	if stock_firmware "$model" >/dev/null; then
 		MODELS+=("$model")
 	else
-		echo "[$model] no original_firmware/$model(...).upt: left out"
+		warn "[$model] no original_firmware/$model(...).upt: left out"
 	fi
 done
 [ ${#MODELS[@]} -gt 0 ] || die "no stock firmware in original_firmware/"
-echo "players: ${MODELS[*]}"
+info "players: ${MODELS[*]}"
 
 step "1/3 building the kernel"
 if [ "$SKIP_KERNEL" = 1 ]; then
@@ -63,7 +63,7 @@ if [ "$SKIP_KERNEL" = 1 ]; then
 		has_kernel "$model" ||
 			die "[$model] --skip-kernel, but there is no kernel in output/$model/"
 	done
-	echo "skipped (--skip-kernel): using the kernels in output/<model>/"
+	info "skipped (--skip-kernel): using the kernels in output/<model>/"
 else
 	"$HERE/build_kernel.sh" --jobs "$JOBS" ${KERNEL_ARGS[@]+"${KERNEL_ARGS[@]}"} "${MODELS[@]}"
 fi
@@ -78,7 +78,7 @@ step "2/3 building the root fs and sonix-player"
 step "3/3 packing the firmware"
 "$HERE/pack_firmware.sh" "${MODELS[@]}"
 
-echo
+step "done"
 for model in "${MODELS[@]}"; do
-	echo "done: output/$model/$model.upt"
+	result "$OUTPUT/$model/$model.upt"
 done

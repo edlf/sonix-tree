@@ -30,12 +30,12 @@ KERNEL=$OUTPUT/$MODEL/kernel2-recovery.xImage
 ROOTFS=$OUTPUT/$MODEL/rootfs2-recovery.squashfs
 need_file "$KERNEL" "./build_recovery.sh $MODEL"
 need_file "$ROOTFS" "./build_recovery.sh $MODEL"
-fastboot_player
+fastboot_player "$MODEL"
 
-echo "=== flashing the $MODEL recovery"
+task "flashing the $MODEL recovery"
 flash kernel2 "$KERNEL"
 flash rootfs2 "$ROOTFS"
 if [ $REBOOT = 1 ]; then
 	fastboot reboot recovery
 fi
-echo "done"
+info "done"

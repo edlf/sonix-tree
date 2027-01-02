@@ -38,9 +38,12 @@ TOOL_FILES=(./usr/sbin/i2cdetect ./usr/sbin/i2cdump ./usr/sbin/i2cget ./usr/sbin
 	./usr/sbin/i2ctransfer)
 TOOL_LIBS='./usr/lib/libi2c.so*'
 
-case "${1:-}" in
--h|--help) usage ;;
-esac
+# the other options are build_firmware.sh's, which checks them
+for a in "$@"; do
+	case "$a" in
+	-h|--help) usage ;;
+	esac
+done
 
 step "1/4 the normal firmware"
 "$HERE/build_firmware.sh" "$@"
@@ -61,12 +64,13 @@ done
 (cd "$work" && tar -rf "$DEV.part" --owner=0 --group=0 --numeric-owner \
 	"${TOOL_FILES[@]}" $TOOL_LIBS)
 mv "$DEV.part" "$DEV"
-echo "-> output/rootfs-dev/rootfs.tar, added: $(cd "$work" && ls "${TOOL_FILES[@]}" $TOOL_LIBS | sed 's|^\./||' | tr '\n' ' ')"
+result "$DEV"
+info "added: $(cd "$work" && ls "${TOOL_FILES[@]}" $TOOL_LIBS | sed 's|^\./||' | tr '\n' ' ')"
 
 step "4/4 packing the developer firmware"
 "$HERE/pack_firmware.sh" --dev
 
-echo
+step "done"
 for upt in "$OUTPUT"/*/*-dev.upt; do
-	echo "done: ${upt#"$HERE"/}"
+	result "$upt"
 done

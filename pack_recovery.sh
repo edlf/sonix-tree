@@ -37,7 +37,10 @@
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-[ $# -eq 1 ] || die "usage: $0 r1|r3proii"
+case "${1:-}" in
+-h|--help) usage ;;
+esac
+[ $# -eq 1 ] || die "usage: $0 r1|r3proii (see --help)"
 MODEL=$1
 is_model "$MODEL" || die "unknown model: $MODEL"
 
@@ -56,13 +59,13 @@ done
 need_file "$TAR" "./build_rootfs.sh --recovery"
 need_file "$APP" "./build_rootfs.sh --recovery"
 need_file "$XIMAGE" "./build_kernel.sh $MODEL"
-[ -f "$PARTS" ] || die "no ${PARTS#"$HERE"/}"
+[ -f "$PARTS" ] || die "no $PARTS"
 # the largest images the partitions take
 PART_SIZE=$("$HERE/partitions/max_image_size.sh" "$MODEL" rootfs2)
 KERNEL_PART_SIZE=$("$HERE/partitions/max_image_size.sh" "$MODEL" kernel2)
-[ "$(stat -c %s "$XIMAGE")" -le $KERNEL_PART_SIZE ] || die "${XIMAGE#"$HERE"/} is over the $KERNEL_PART_SIZE bytes kernel2 takes (partitions/max_image_size.sh)"
+[ "$(stat -c %s "$XIMAGE")" -le $KERNEL_PART_SIZE ] || die "$XIMAGE is over the $KERNEL_PART_SIZE bytes kernel2 takes (partitions/max_image_size.sh)"
 
-echo "=== staging ${STAGE#"$HERE"/}"
+task "staging $STAGE"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 # the player's table, then one for each partitions/<model>-<variant>.txt
@@ -79,7 +82,7 @@ done
 
 # One fakeroot session, so the owners, modes and device nodes of the tarball
 # reach the image as Buildroot made them.
-echo "=== packing"
+task "packing"
 mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
 fakeroot -- sh -e -c '
@@ -98,6 +101,5 @@ if [ "$SIZE" -gt "$PART_SIZE" ]; then
 	die "the image is $SIZE bytes, over the $PART_SIZE rootfs2 takes (partitions/max_image_size.sh)"
 fi
 cp "$XIMAGE" "$KOUT"
-printf '  -> %s (%d bytes, %d%% of rootfs2)\n' "${OUT#"$HERE"/}" "$SIZE" $((SIZE * 100 / PART_SIZE))
-printf '  -> %s (%d bytes, %d%% of kernel2)\n' "${KOUT#"$HERE"/}" "$(stat -c %s "$KOUT")" \
-	$(($(stat -c %s "$KOUT") * 100 / KERNEL_PART_SIZE))
+result "$OUT" "$((SIZE * 100 / PART_SIZE))% of rootfs2"
+result "$KOUT" "$(($(stat -c %s "$KOUT") * 100 / KERNEL_PART_SIZE))% of kernel2"

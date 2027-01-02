@@ -9,6 +9,8 @@
 #                                       same core voltage)
 #   ./build_uboot.sh --overclock=1400 ...  the CPU at that rate, 1104-2000 MHz,
 #                                       a multiple of 8 (X1600_SPL_OVERCLOCK_MHZ)
+#   ./build_uboot.sh --no-recovery ...  U-Boot for a player without recovery
+#                                       partitions, beside the normal one (below)
 #
 # output/<model>/
 #   u-boot-hiby_<model>.bin         SPL + U-Boot with the partition table;
@@ -39,6 +41,17 @@
 # without such a file gets only the -cloner image. Each
 # partitions/<model>-<variant>.txt gives one more image, from the same build.
 #
+# --no-recovery builds only these, and leaves the images above alone:
+#
+#   u-boot-norecovery-hiby_<model>.bin, -<variant>.bin
+#
+# U-Boot with CONFIG_HIBY_NO_RECOVERY (built in
+# build/uboot-mainline-<model>-norecovery) and the tables of
+# partitions/no-recovery/: no kernel2 and rootfs2, their room is rootfs's. It
+# installs the updates the player asks for itself, from <model>.upt on the
+# card. Changing to it, or back, changes the partition table, which fastboot
+# writes only after "fastboot oem allow-table-update".
+#
 # Toolchain: the bin/ folder in UBOOT_TOOLCHAIN, else mips-linux-gnu-gcc on
 # the PATH (Ubuntu's gcc-mips-linux-gnu, what the port was first tested
 # with), else the GCC that Buildroot builds for the root fs (see
@@ -50,6 +63,7 @@ USRC=$HERE/uboot
 UBOOT_TOOLCHAIN=${UBOOT_TOOLCHAIN:-}
 
 OVERCLOCK=0
+NO_RECOVERY=0
 MODELS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -59,6 +73,7 @@ while [ $# -gt 0 ]; do
 		[[ $OVERCLOCK =~ ^[0-9]+$ ]] && [ "$OVERCLOCK" -ge 1104 ] && [ "$OVERCLOCK" -le 2000 ] &&
 			[ $((OVERCLOCK % 8)) = 0 ] ||
 			die "--overclock=MHZ: 1104 to 2000, a multiple of 8" ;;
+	--no-recovery) NO_RECOVERY=1 ;;
 	-h|--help) usage ;;
 	*) model_arg "$1" ;;
 	esac
@@ -81,6 +96,14 @@ TABLE_SIZE=$((0x400))
 UBOOT_OFF=$((0x6800))		# where the SPL loads U-Boot proper from
 PART_SIZE=$((0x80000))		# the uboot partition
 
+# which of the two U-Boots: its build folder's ending, its images' names and
+# its partition tables
+if [ $NO_RECOVERY = 1 ]; then
+	KIND=-norecovery IMAGE=u-boot-norecovery-hiby TABLES=partitions/no-recovery
+else
+	KIND= IMAGE=u-boot-hiby TABLES=partitions
+fi
+
 # pad FILE to SIZE bytes with 0xff
 pad_ff() {
 	local file=$1 size=$2 have
@@ -91,12 +114,14 @@ pad_ff() {
 
 build_uboot() {
 	local model=$1 out=$OUTPUT/$1
-	local obj=$BUILD/uboot-mainline-$model
-	local log=$out/build-uboot.log
+	local obj=$BUILD/uboot-mainline-$model$KIND
+	local log=$out/build-uboot$KIND.log
 	local defconfig=hiby_${model}_defconfig
-	local image=$out/u-boot-hiby_$model-cloner.bin
+	local image=$out/${IMAGE}_$model-cloner.bin
+	# only for a player whose table says so: none without a table in output/
+	[ $NO_RECOVERY = 0 ] || image=$obj/u-boot-no-table.bin
 	local mk=(make -C "$USRC" O="$obj" CROSS_COMPILE="$CROSS")
-	echo "[$model] U-Boot, $("$GCC" --version | head -1)$([ "$OVERCLOCK" != 0 ] && echo ", overclocked: CPU at $OVERCLOCK MHz")"
+	task "[$model] U-Boot, $("$GCC" --version | head -1)$([ "$OVERCLOCK" != 0 ] && echo ", overclocked: CPU at $OVERCLOCK MHz")$([ $NO_RECOVERY = 0 ] || echo ", no recovery")"
 	[ -f "$USRC/configs/$defconfig" ] || die "no $defconfig in uboot/configs"
 	mkdir -p "$obj" "$out"
 	: >"$log"
@@ -106,6 +131,12 @@ build_uboot() {
 			logged "$log" "$USRC/scripts/config" --file "$obj/.config" -e X1600_SPL_OVERCLOCK \
 				--set-val X1600_SPL_OVERCLOCK_MHZ "$OVERCLOCK"
 			logged "$log" "${mk[@]}" olddefconfig
+		fi
+		if [ $NO_RECOVERY = 1 ]; then
+			logged "$log" "$USRC/scripts/config" --file "$obj/.config" -e HIBY_NO_RECOVERY
+			logged "$log" "${mk[@]}" olddefconfig
+			grep -q '^CONFIG_HIBY_NO_RECOVERY=y' "$obj/.config" ||
+				die "[$model] uboot/ has no CONFIG_HIBY_NO_RECOVERY"
 		fi
 		logged "$log" "${mk[@]}" -j"$JOBS" all
 	)
@@ -134,37 +165,35 @@ build_uboot() {
 	# how the recovery tells this bootloader from the stock one
 	# (recovery/src/bootloader.c); in a packed image only the SPL shows it
 	grep -qaF ota:fastboot "$image" || die "[$model] no \"ota:fastboot\" in $image"
-	local size
-	size=$(stat -c %s "$image")
-	echo "  $(basename "$image"): $size bytes (SPL $spl_size, U-Boot $proper_size of $((PART_SIZE - UBOOT_OFF))$packed)"
+	result "$image" "SPL $spl_size, U-Boot $proper_size of $((PART_SIZE - UBOOT_OFF))$packed"
 
 	# u-boot-hiby_<model>.bin: a copy with the table generated from
 	# partitions/<model>.txt; u-boot-hiby_<model>-<variant>.bin, one for
 	# each partitions/<model>-<variant>.txt
-	if [ -f "$HERE/partitions/$model.txt" ]; then
+	if [ -f "$HERE/$TABLES/$model.txt" ]; then
 		with_table "$model" "$model" "$image"
 	else
-		echo "  no partitions/$model.txt: no u-boot-hiby_$model.bin (with the table)"
+		warn "no $TABLES/$model.txt: no ${IMAGE}_$model.bin (with the table)"
 	fi
 	local txt
-	for txt in "$HERE/partitions/$model"-*.txt; do
+	for txt in "$HERE/$TABLES/$model"-*.txt; do
 		[ -f "$txt" ] || continue
 		with_table "$model" "$(basename "$txt" .txt)" "$image"
 	done
 }
 
-# with_table MODEL NAME IMAGE: IMAGE with the table of partitions/NAME.txt,
-# as u-boot-hiby_NAME.bin
+# with_table MODEL NAME IMAGE: IMAGE with the table of $TABLES/NAME.txt, as
+# ${IMAGE}_NAME.bin
 with_table() {
 	local model=$1 name=$2 image=$3
-	local txt=$HERE/partitions/$name.txt
-	local table=$BUILD/parttable-$name.bin
+	local txt=$HERE/$TABLES/$name.txt
+	local table=$BUILD/parttable$KIND-$name.bin
 	python3 "$HERE/partitions/mkparttable.py" "$txt" "$table"
 	[ "$(stat -c %s "$table")" = "$TABLE_SIZE" ] || die "[$model] $table is not $TABLE_SIZE bytes"
-	local wp=$OUTPUT/$model/u-boot-hiby_$name.bin
+	local wp=$OUTPUT/$model/${IMAGE}_$name.bin
 	cp "$image" "$wp"
 	dd if="$table" of="$wp" bs=1 seek="$TABLE_OFF" conv=notrunc 2>/dev/null
-	echo "  $(basename "$wp"): partition table from partitions/$name.txt"
+	result "$wp" "partition table from $TABLES/$name.txt"
 }
 
 # zip_uboot MODEL: the U-Boot images in one zip, side by side (the recovery
@@ -182,15 +211,15 @@ zip_uboot() {
 	done
 	files+=("$out/u-boot-hiby_$model-cloner.bin")
 	zip_flat "$zip" "${files[@]}"
-	echo "  $(basename "$zip"): $(cd "$out" && basename -a "${files[@]}" | tr '\n' ' ')"
+	result "$zip" "${#files[@]} images"
 }
 
 for model in "${MODELS[@]}"; do
 	# images from an earlier build must not outlive a failed one (nor the
 	# -withparts name of older builds)
-	rm -f "$OUTPUT/$model/u-boot-hiby_$model.zip" "$OUTPUT/$model/u-boot-hiby_$model.bin" \
-		"$OUTPUT/$model/u-boot-hiby_$model"-*.bin
+	rm -f "$OUTPUT/$model/${IMAGE}_$model.zip" "$OUTPUT/$model/${IMAGE}_$model.bin" \
+		"$OUTPUT/$model/${IMAGE}_$model"-*.bin
 	build_uboot "$model"
-	zip_uboot "$model"
+	# no zip of the other kind: the recovery installs from it
+	[ $NO_RECOVERY = 1 ] || zip_uboot "$model"
 done
-echo "done: $OUTPUT"

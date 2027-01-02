@@ -36,7 +36,7 @@ mips_toolchain() {
 		CROSS=${p%gcc}
 	else
 		if [ ! -x "$br/${brp}gcc.br_real" ]; then
-			echo "no mips-linux-gnu-gcc on the PATH: building Buildroot's toolchain (./build_rootfs.sh toolchain)"
+			info "no mips-linux-gnu-gcc on the PATH: building Buildroot's toolchain (./build_rootfs.sh toolchain)"
 			"$here/build_rootfs.sh" toolchain || die "./build_rootfs.sh toolchain failed"
 		fi
 		[ -x "$br/${brp}gcc.br_real" ] || die "no $br/${brp}gcc.br_real after ./build_rootfs.sh toolchain"

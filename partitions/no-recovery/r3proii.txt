@@ -1,0 +1,15 @@
+# Partition table of the HiBy R3 Pro II (SPI NAND, 128 MiB), for players
+# WITHOUT a recovery: U-Boot built with CONFIG_HIBY_NO_RECOVERY installs the
+# updates (./build_uboot.sh --no-recovery, which writes this table into
+# u-boot-norecovery-hiby_r3proii.bin).
+#
+# partitions/r3proii.txt with "kernel2" and "rootfs2" given to "rootfs" (45 to
+# 74 MiB). "ota" and "userdata" stay where they are, so a player keeps its
+# settings when it changes from one table to the other.
+#
+# name      offset      size        manager  mask_flags
+uboot       0x00000000  0x00080000  mtd      0
+kernel      0x00080000  0x00500000  mtd      0
+rootfs      0x00580000  0x04a00000  mtd      0
+ota         0x04f80000  0x00080000  mtd      0
+userdata    0x05000000  0x03000000  ubi      0

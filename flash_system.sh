@@ -38,9 +38,9 @@ KERNEL=$OUTPUT/$MODEL/kernel-system.xImage
 ROOTFS=$OUTPUT/$MODEL/rootfs-system.squashfs
 need_file "$KERNEL" "./pack_firmware.sh"
 need_file "$ROOTFS" "./pack_firmware.sh"
-fastboot_player
+fastboot_player "$MODEL"
 
-echo "=== flashing the $MODEL system"
+task "flashing the $MODEL system"
 flash kernel "$KERNEL"
 flash rootfs "$ROOTFS"
 if [ $ERASE_OTA = 1 ]; then
@@ -48,6 +48,6 @@ if [ $ERASE_OTA = 1 ]; then
 fi
 if [ $REBOOT = 1 ]; then
 	fastboot reboot
-	[ $ERASE_OTA = 1 ] || echo "note: if the boot record says recovery (ota:kernel2) the player starts the recovery; --erase-ota avoids that"
+	[ $ERASE_OTA = 1 ] || info "note: if the boot record says recovery (ota:kernel2) the player starts the recovery; --erase-ota avoids that"
 fi
-echo "done"
+info "done"

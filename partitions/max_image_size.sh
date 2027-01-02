@@ -20,7 +20,10 @@ set -euo pipefail
 ERASE_BLOCK=$((0x20000))
 RESERVE_BLOCKS=2
 
-[ $# -eq 2 ] || die "usage: $0 MODEL PARTITION"
+case "${1:-}" in
+-h|--help) usage ;;
+esac
+[ $# -eq 2 ] || die "usage: $0 MODEL PARTITION (see --help)"
 txt=$HERE/partitions/$1.txt
 [ -f "$txt" ] || die "no partitions/$1.txt"
 hex=$(awk -v p="$2" '$1 == p { print $3; exit }' "$txt")

@@ -374,6 +374,7 @@ made=()		# players whose system was packaged (for HiBy's files)
 packaged=()
 skipped=()
 for model in "${MODELS[@]}"; do
+	task "[$model] zips"
 	case $model in r1) name=R1 ;; r3proii) name="R3 Pro II" ;; esac
 	out=$OUTPUT/$model
 	sys=("$out/kernel-system.xImage" "$out/rootfs-system.squashfs")
@@ -385,20 +386,20 @@ for model in "${MODELS[@]}"; do
 	declare -A bad=()
 	for f in "${sys[@]}" "${rec[@]}" "${ub[@]}"; do
 		[ ! -f "$f" ] || continue
-		case $f in
+		case ${f##*/} in
 		*system*) how="./pack_firmware.sh $model"; bad[system]=1 ;;
 		*recovery*) how="./build_recovery.sh $model"; bad[recovery]=1 ;;
 		*) how="./build_uboot.sh $model"; bad[uboot]=1 ;;
 		esac
-		echo "warning: [$model] no ${f#"$HERE"/}: run $how" >&2
+		warn "[$model] no $f: run $how"
 	done
 	# the bootloader has to carry the partition table, the -cloner one not
 	if [ -z "${bad[uboot]:-}" ]; then
 		if [ "$(dd if="${ub[0]}" bs=4 skip=$((0x5800 / 4)) count=1 status=none)" != nand ]; then
-			echo "warning: [$model] ${ub[0]#"$HERE"/} has no partition table: run ./build_uboot.sh $model" >&2
+			warn "[$model] ${ub[0]} has no partition table: run ./build_uboot.sh $model"
 			bad[uboot]=1
 		elif [ -n "$(dd if="${ub[1]}" bs=1 skip=$((0x5800)) count=1024 status=none | tr -d '\377' | head -c 1)" ]; then
-			echo "warning: [$model] ${ub[1]#"$HERE"/} has a partition table: run ./build_uboot.sh $model" >&2
+			warn "[$model] ${ub[1]} has a partition table: run ./build_uboot.sh $model"
 			bad[uboot]=1
 		fi
 	fi
@@ -412,7 +413,7 @@ for model in "${MODELS[@]}"; do
 		esac
 		dir=$(kind_dir "$model" "$kind")
 		if [ ${#files[@]} = 0 ]; then
-			echo "warning: [$model] $dir.zip skipped" >&2
+			warn "[$model] $dir.zip skipped"
 			skipped+=("$dir")
 			continue
 		fi
@@ -427,7 +428,7 @@ for model in "${MODELS[@]}"; do
 		zip=$OUTDIR/$dir.zip
 		rm -f "$zip"
 		(cd "$stage" && zip -q -r -X -D "$zip" .)
-		echo "-> ${zip#"$HERE"/} ($(stat -c %s "$zip") bytes)"
+		result "$zip"
 		packaged+=("$dir")
 	done
 	[ -n "${bad[system]:-}" ] || made+=("$model")
@@ -439,15 +440,14 @@ BR_OUT=$BUILD/buildroot-out
 BR_REC_OUT=$BUILD/buildroot-recovery-out
 
 if [ $LEGAL = 1 ]; then
-	echo
-	echo "=== legal-info (firmware root fs)"
+	task "legal-info (firmware root fs)"
 	"$HERE/build_rootfs.sh" legal-info >"$BUILD/legal-info.log" 2>&1 ||
 		die "./build_rootfs.sh legal-info failed: see build/legal-info.log"
-	echo "=== legal-info (recovery root fs)"
+	task "legal-info (recovery root fs)"
 	"$HERE/build_rootfs.sh" --recovery legal-info >"$BUILD/legal-info-recovery.log" 2>&1 ||
 		die "./build_rootfs.sh --recovery legal-info failed: see build/legal-info-recovery.log"
 	grep -h '^WARNING\|^ERROR' "$BUILD/legal-info.log" "$BUILD/legal-info-recovery.log" |
-		grep -v 'Buildroot source code has not been saved\|no hash file for' | sort -u | sed 's/^/legal-info: /' >&2 || true
+		grep -v 'Buildroot source code has not been saved\|no hash file for' | sort -u | sed -E 's/^(WARNING|ERROR):? */warning: legal-info: /' >&2 || true
 fi
 
 # copy_legal_info SRC DEST: legal-info without the sources
@@ -500,7 +500,7 @@ if [ $LEGAL = 1 ]; then
 	zip=$OUTDIR/$legal.zip
 	rm -f "$zip"
 	(cd "$BUILD/release" && zip -q -r -X "$zip" "$legal")
-	echo "-> ${zip#"$HERE"/} ($(stat -c %s "$zip") bytes)"
+	result "$zip"
 fi
 
 # --- sources ---------------------------------------------------------------
@@ -516,7 +516,7 @@ copy_sources() {
 			rm -rf "${2:?}/$sub/$dir"
 			grep -v "  $sub/$dir/" "$2/legal-info.sha256" >"$2/legal-info.sha256.new" || true
 			mv "$2/legal-info.sha256.new" "$2/legal-info.sha256"
-			echo "    $sub/$dir: left out (in sonix-tree/)"
+			info "$sub/$dir: left out (in sonix-tree/)"
 		done
 	done
 }
@@ -546,8 +546,7 @@ EOF
 }
 
 if [ $SOURCES = 1 ]; then
-	echo
-	echo "=== sources"
+	task "sources"
 	src=sonix-sources-$VERSION
 	sstage=$OUTDIR/$src
 	rm -rf "$sstage"
@@ -559,10 +558,10 @@ if [ $SOURCES = 1 ]; then
 		# the working tree's tracked files, uncommitted changes included
 		ref=$(git -C "$repo" stash create) || die "$path: git stash create failed"
 		[ -n "$ref" ] || ref=HEAD
-		[ "$ref" = HEAD ] || echo "    $path: uncommitted changes included" >&2
+		[ "$ref" = HEAD ] || warn "$path: uncommitted changes included"
 		case $path in .) name=sonix-tree prefix=sonix-tree/ ;; *) name=${path//\//-} prefix=sonix-tree/$path/ ;; esac
 		git -C "$repo" archive --format=tar.gz --prefix="$prefix" -o "$sstage/sonix-tree/$name.tar.gz" "$ref"
-		echo "    sonix-tree/$name.tar.gz"
+		info "sonix-tree/$name.tar.gz"
 	done
 
 	br_version=$(sed -n 's/^BR_VERSION=//p' "$HERE/build_rootfs.sh")
@@ -578,11 +577,10 @@ if [ $SOURCES = 1 ]; then
 	done
 	write_sources_readme "$sstage/README.txt"
 	rm -f "$OUTDIR/$src.tar" "$OUTDIR/$src.tar.bz2"
-	echo "-> ${sstage#"$HERE"/}/ ($(du -sb "$sstage" | cut -f1) bytes)"
+	info "-> $sstage/ ($(du -sb "$sstage" | cut -f1) bytes)"
 
 	# HiBy's files, out of the packaged system root fs of each player
-	echo
-	echo "=== HiBy's files"
+	task "HiBy's files"
 	packer=$HERE/sonix-player/sonix-packer/sonix_firmware_packer.sh
 	eval "$(sed -n '/^STOCK_FILES=(/,/^)/p' "$packer")"
 	[ ${#STOCK_FILES[@]} -gt 0 ] || die "no STOCK_FILES in $packer"
@@ -608,7 +606,7 @@ if [ $SOURCES = 1 ]; then
 		rm -rf "$sq"
 		stock=$(stock_firmware "$model") || stock=?
 		stock=${stock##*/}
-		echo "    $model: $n files (stock firmware: $stock)"
+		info "$model: $n files (stock firmware: $stock)"
 		echo "$model: $stock" >>"$hstage/from.txt"
 		hmade+=("$model")
 	done
@@ -633,15 +631,12 @@ EOF
 		zip=$OUTDIR/$hiby.zip
 		rm -f "$zip"
 		(cd "$BUILD/release" && zip -q -r -X "$zip" "$hiby")
-		echo "-> ${zip#"$HERE"/} ($(stat -c %s "$zip") bytes)"
+		result "$zip"
 	else
-		echo "warning: no player packaged: no HiBy files zip" >&2
+		warn "no player packaged: no HiBy files zip"
 	fi
 fi
 
-echo
-echo "packaged: ${packaged[*]:-none}"
-if [ ${#skipped[@]} -gt 0 ]; then
-	echo "SKIPPED (images missing, see the warnings above): ${skipped[*]}" >&2
-	exit 1
-fi
+task "packaged: ${packaged[*]:-none}"
+[ ${#skipped[@]} -eq 0 ] ||
+	die "skipped, images missing (see the warnings above): ${skipped[*]}"

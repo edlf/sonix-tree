@@ -20,8 +20,22 @@ ALL_MODELS=(r1 r3proii)
 JOBS=$(nproc)
 
 # --- messages -----------------------------------------------------------------
-die() { echo "error: $*" >&2; exit 1; }
-step() { echo; echo "##### $*"; }
+# In all of them a path under this folder is shown relative to it.
+#
+#   ##### STEP           step: a step of a script that runs other scripts
+#   === TASK             task: what one script is working on
+#     detail             info
+#     -> FILE (N bytes)  result: a file that was made
+#   warning: ...         warn, on stderr: the script goes on
+#   error: ...           die, on stderr: the script stops
+step() { echo; echo "##### ${*//"$HERE/"/}"; }
+task() { echo "=== ${*//"$HERE/"/}"; }
+info() { echo "  ${*//"$HERE/"/}"; }
+warn() { echo "warning: ${*//"$HERE/"/}" >&2; }
+die() { echo "error: ${*//"$HERE/"/}" >&2; exit 1; }
+
+# result FILE [NOTE]
+result() { info "-> $1 ($(stat -Lc %s "$1") bytes${2:+, $2})"; }
 
 # usage: --help, the comment the script starts with (down to its "set -e...")
 usage() {
@@ -29,15 +43,17 @@ usage() {
 	exit 0
 }
 
+# log_end LOG: what a failed command left at the end of its log
+log_end() {
+	warn "failed, the end of $1:"
+	tail -25 "$1" >&2
+}
+
 # logged LOG COMMAND...: runs it with its output in LOG; on failure shows the
 # end of that
 logged() {
 	local log=$1; shift
-	if ! "$@" >>"$log" 2>&1; then
-		echo "  failed, the end of $log:" >&2
-		tail -25 "$log" >&2
-		return 1
-	fi
+	"$@" >>"$log" 2>&1 || { log_end "$log"; return 1; }
 }
 
 # --- arguments ----------------------------------------------------------------
@@ -61,7 +77,7 @@ model_arg() {
 need_tool() { command -v "$1" >/dev/null || die "$1 is needed${2:+ $2}"; }
 
 # need_file FILE COMMAND: FILE is what COMMAND makes
-need_file() { [ -f "$1" ] || die "no ${1#"$HERE"/}: run $2"; }
+need_file() { [ -f "$1" ] || die "no $1: run $2"; }
 
 # hex_head FILE N: its first N bytes, in hex
 hex_head() { head -c "$2" "$1" | od -An -tx1 | tr -d ' \n'; }
@@ -101,11 +117,17 @@ zip_flat() {
 	zip -q -j -X "$@"
 }
 
-# fastboot_player: fastboot is there, and a player in it
+# fastboot_player MODEL: fastboot is there, and that player in it. Zee's
+# bootloader says which one it runs on ("product": hiby_<model>); the flash
+# scripts of package_release.sh check the same.
 fastboot_player() {
+	local product
 	need_tool fastboot "(android-tools / platform-tools)"
 	[ -n "$(fastboot devices)" ] ||
 		die "no player in fastboot: hold Volume down at power-on (Zee's bootloader), then run this again"
+	product=$(fastboot getvar product 2>&1 | sed -n 's/^product: *//p' | tr -d '\r') || true
+	[ "$product" = "hiby_$1" ] ||
+		die "the images are for hiby_$1, the player in fastboot is '${product:-unknown}': nothing was written"
 }
 
 # flash PARTITION FILE, then give the player a second to clear its busy flag

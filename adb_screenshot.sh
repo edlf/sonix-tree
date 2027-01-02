@@ -15,14 +15,17 @@
 # The device's adbd (android-tools) has no exec-out, so everything goes
 # through adb shell and adb pull.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
+case "${1:-}" in
+-h|--help) usage ;;
+-*) die "unknown option: $1 (see --help)" ;;
+esac
 out=${1:-screenshot-$(date +%Y%m%d-%H%M%S).png}
 
-command -v adb >/dev/null || { echo "error: adb not found" >&2; exit 1; }
-if ! adb get-state >/dev/null 2>&1; then
-	echo "error: no player on adb: turn adb on in Settings > Developer options and plug in USB" >&2
-	exit 1
-fi
+need_tool adb "(android-tools / platform-tools)"
+adb get-state >/dev/null 2>&1 ||
+	die "no player on adb: turn adb on in Settings > Developer options and plug in USB"
 
 shot=/tmp/sonix/adbshot.png
 
@@ -43,14 +46,14 @@ answer=$(adb shell "
 if [ "$answer" = ok ]; then
 	adb pull $shot "$out" >/dev/null
 	adb shell rm -f $shot >/dev/null
-	echo "-> $out (from the player)"
+	result "$out" "from the player"
 	exit 0
 fi
 
 # ---------------------------------------------------------------------------
 # Fallback: the player did not answer. Straight from /dev/fb0.
 # ---------------------------------------------------------------------------
-echo "note: the player did not answer (not running, or an older build); reading /dev/fb0" >&2
+warn "the player did not answer (not running, or an older build); reading /dev/fb0"
 
 # One line: virtual size, bits, stride, pan, mode
 geom=$(adb shell '
@@ -68,11 +71,8 @@ else
 	h=$(( ${vsize#*,} / 2 ))
 fi
 [ "$stride" -gt 0 ] 2>/dev/null || stride=$(( vw * bpp / 8 ))
-if [ "$yoff" -ne 0 ]; then
-	echo "error: the screen shows the second framebuffer page, which /dev/fb0 cannot be read at;" >&2
-	echo "       update the player (it answers adb screenshots itself) or try again" >&2
-	exit 1
-fi
+[ "$yoff" -eq 0 ] ||
+	die "the screen shows the second framebuffer page, which /dev/fb0 cannot be read at: update the player (it answers adb screenshots itself) or try again"
 
 tmp=$(mktemp)
 remote=/tmp/adb_screenshot.raw
@@ -82,10 +82,7 @@ adb pull $remote "$tmp" >/dev/null
 
 got=$(stat -c %s "$tmp")
 want=$(( stride * h ))
-if [ "$got" -ne "$want" ]; then
-	echo "error: read $got bytes of the frame, expected $want" >&2
-	exit 1
-fi
+[ "$got" -eq "$want" ] || die "read $got bytes of the frame, expected $want"
 
 # To PNG with nothing but the Python standard library.
 python3 - "$tmp" "$out" "$w" "$h" "$bpp" "$stride" "$xoff" <<'EOF'
@@ -111,4 +108,4 @@ def chunk(tag, body):
 open(out, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
                       + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
 EOF
-echo "-> $out (${w}x${h} from /dev/fb0)"
+result "$out" "${w}x${h} from /dev/fb0"

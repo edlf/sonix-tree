@@ -66,6 +66,26 @@ not finish), the player starts the recovery after flashing; `--erase-ota`
 makes the next boot the system (it also clears the boot logo choice). Both
 scripts take `r3proii` too, and `--no-reboot` to stay in fastboot.
 
+## A player without the recovery
+
+Another U-Boot, for a partition table with no `kernel2` and `rootfs2`: their
+29 MiB go to `rootfs` (45 to 74 MiB), and U-Boot itself installs the updates
+the player asks for, `<model>.upt` from the top folder of the card. An
+install cut short is offered again at the next start. There is no ADB, backup, card
+repair or USB storage without the recovery.
+
+```
+./build_uboot.sh --no-recovery r1   # output/r1/u-boot-norecovery-hiby_r1.bin and, for the
+                                    # 512 MiB Winbond flash, -hiby_r1-w25n04kv.bin
+fastboot oem allow-table-update     # the next uboot image may change the partition table
+fastboot flash uboot output/r1/u-boot-norecovery-hiby_r1.bin
+```
+
+The system and its settings stay; the recovery is gone once a larger system
+is written over it. The way back is the same with `u-boot-hiby_<model>.bin`,
+then the recovery and the system again. `fastboot flash rootfs` takes at most
+48 MiB; a `.upt` may fill the partition. The normal image is not affected.
+
 ## A system on the microSD card
 
 The bootloader's "Boot from microSD" starts a system from two partitions at

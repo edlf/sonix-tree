@@ -33,6 +33,12 @@
 #
 #   buildroot/configs/sonix_hiby_defconfig
 #
+# A build, whole or of one package (toolchain, <package>-rebuild,
+# -reconfigure, -reinstall, -dirclean), shows a line per package and step; all
+# of its output is in the log beside the result, build-rootfs.log, or
+# build-rootfs-<target>.log for one package. Other arguments (menuconfig...)
+# get the terminal as it is.
+#
 # The build is out of tree in build/buildroot-out; downloads are kept in
 # build/br-dl. The first build compiles the toolchain and takes an hour or
 # more; it wants about 8 GB of disk.
@@ -86,6 +92,17 @@ br() {
 		make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXTERNAL" BR2_DL_DIR="$DL" "$@"
 }
 
+# br_logged [TARGET]: a build. Its output goes to the log, and Buildroot's own
+# line for each package and step (">>> ...") to the terminal too; no terminal
+# for the build, so that these come without escape codes and nothing waits for
+# an answer that cannot be seen.
+br_logged() {
+	local log=$RESULT/build-rootfs${1:+-$1}.log
+	task "Buildroot $BR_VERSION, $VARIANT${1:+: $1} (log: $log)"
+	TERM=dumb br "$@" </dev/null 2>&1 | tee "$log" | sed -un 's/^>>> */  /p' ||
+		{ log_end "$log"; exit 1; }
+}
+
 # An output folder belongs to the Buildroot version that made it: a new
 # version needs a clean one. It is not removed here, because build_kernel.sh
 # and build_uboot.sh use the GCC in build/buildroot-out.
@@ -102,21 +119,27 @@ if [ ! -f "$OUT/.config" ] || [ "$EXTERNAL/configs/$DEFCONFIG" -nt "$OUT/.config
 fi
 
 if [ $# -gt 0 ]; then
-	br "$@"
+	case "$*" in
+	*" "*) br "$@" ;;
+	toolchain|*-rebuild|*-reconfigure|*-reinstall|*-dirclean) br_logged "$1" ;;
+	*) br "$@" ;;
+	esac
 	exit 0
 fi
 
-br
+br_logged
 cp -f "$OUT/images/rootfs.tar" "$RESULT/rootfs.tar"
 if [ $VARIANT = devtools ]; then
-	echo "-> output/devtools-rootfs/rootfs.tar ($(stat -c %s "$RESULT/rootfs.tar") bytes)"
+	result "$RESULT/rootfs.tar"
 	exit 0
 fi
 if [ $VARIANT = recovery ]; then
 	cp -f "$OUT"/images/zees_recovery-* "$RESULT/"
-	echo "-> output/recovery-rootfs/rootfs.tar ($(stat -c %s "$RESULT/rootfs.tar") bytes), zees_recovery-*"
+	for f in "$RESULT/rootfs.tar" "$OUT"/images/zees_recovery-*; do
+		result "$RESULT/${f##*/}"
+	done
 	exit 0
 fi
 # the unstripped player, for addr2line and gdb (package/sonix-player)
 [ ! -f "$OUT/images/sonix_player_debug" ] || cp -f "$OUT/images/sonix_player_debug" "$RESULT/"
-echo "-> output/rootfs/rootfs.tar ($(stat -c %s "$RESULT/rootfs.tar") bytes)"
+result "$RESULT/rootfs.tar"

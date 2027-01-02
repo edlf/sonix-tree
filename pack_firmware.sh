@@ -80,7 +80,7 @@ done
 need_tool rsync
 need_tool 7z
 
-echo "=== staging the packer in build/pack"
+task "staging the packer in build/pack"
 mkdir -p "$STAGE"
 # the packer's own folder, minus anything a previous run left behind
 rsync -a --delete --exclude=temp/ --exclude=squashfs-root/ --exclude='*.upt' \
@@ -89,7 +89,7 @@ rsync -a --delete --exclude=temp/ --exclude=squashfs-root/ --exclude='*.upt' \
 mkdir -p "$STAGE/../tools"
 cp "$PACKER_SRC/../tools/check-release-version.py" "$STAGE/../tools/"
 tar -xf "$BASE_ROOTFS" -C "$STAGE" --strip-components=3 "${PLAYER_BINS[@]/#/./usr/bin/}"
-echo "player: from $ROOTFS_NAME"
+info "player: from $ROOTFS_NAME"
 # Only the models packed here get a stock firmware and a kernel (left from an
 # earlier run, they would make the packer build a model not asked for).
 find "$STAGE" -maxdepth 1 -name '*.upt' -delete
@@ -101,13 +101,13 @@ for model in "${MODELS[@]}"; do
 	dir=${PACKER_DIR[$model]}
 	kdir=$OUTPUT/$model
 	if ! stock=$(stock_firmware "$model"); then
-		echo "[$model] no original_firmware/$model(...).upt: skipped"
-		[ $NAMED = 0 ] || die "[$model] cannot be packed without its stock firmware"
+		[ $NAMED = 0 ] || die "[$model] no original_firmware/$model(...).upt: it cannot be packed without its stock firmware"
+		warn "[$model] no original_firmware/$model(...).upt: left out"
 		continue
 	fi
 	has_kernel "$model" ||
 		die "[$model] no kernel in output/$model: run ./build_kernel.sh $model"
-	echo "[$model] stock firmware: $(basename "$stock")"
+	info "[$model] stock firmware: $(basename "$stock")"
 	cp "$stock" "$STAGE/${model}_original.upt"
 	cp "$kdir/xImage" "$STAGE/kernel/xImage-$dir"
 
@@ -119,7 +119,7 @@ for model in "${MODELS[@]}"; do
 		cp "$kdir/modules/$ko" "$md/"
 		printf '\n# developer build (pack_firmware.sh --dev)\ninsmod %s\n' "$ko" >>"$md/driver_default_init_script.sh"
 	done
-	echo "[$model] kernel output/$model/xImage, module_driver/: $(ls "$md" | tr '\n' ' ')"
+	info "[$model] kernel output/$model/xImage, module_driver/: $(ls "$md" | tr '\n' ' ')"
 	packed+=("$model")
 done
 [ ${#packed[@]} -gt 0 ] || die "nothing to pack: no stock firmware in original_firmware/"
@@ -134,11 +134,10 @@ for model in "${packed[@]}"; do
 	[ -n "$ROOTFS_MAX" ] && [ "$ROOTFS_MAX" -le "$r" ] || ROOTFS_MAX=$r
 done
 export KERNEL_MAX ROOTFS_MAX
-echo "=== limits: kernel $KERNEL_MAX bytes, rootfs $ROOTFS_MAX bytes (partitions/max_image_size.sh)"
+info "limits: kernel $KERNEL_MAX bytes, rootfs $ROOTFS_MAX bytes (partitions/max_image_size.sh)"
+info "root fs: $ROOTFS_NAME ($(date -r "$BASE_ROOTFS" '+%F %T'))"
 
-echo "=== root fs: $ROOTFS_NAME ($(date -r "$BASE_ROOTFS" '+%F %T'))"
-
-echo "=== packing"
+task "packing"
 ( cd "$STAGE" && ./sonix_firmware_packer.sh --base-rootfs "$BASE_ROOTFS" )
 
 # The system's kernel and root fs as plain images, out of the package just
@@ -157,7 +156,7 @@ for model in "${packed[@]}"; do
 	[ -s "$STAGE/$model.upt" ] || die "the packer wrote no $model.upt"
 	upt=$model$SUFFIX.upt
 	mv "$STAGE/$model.upt" "$kdir/$upt"
-	echo "-> output/$model/$upt ($(stat -c %s "$kdir/$upt") bytes)"
+	result "$kdir/$upt"
 	x=$STAGE/extract-$model
 	rm -rf "$x"
 	7z x -y -o"$x" "$kdir/$upt" >/dev/null || die "cannot open output/$model/$upt"
@@ -166,5 +165,6 @@ for model in "${packed[@]}"; do
 	extract_image "$d" rootfs.squashfs "$kdir/rootfs-system$SUFFIX.squashfs"
 	cmp -s "$kdir/kernel-system$SUFFIX.xImage" "$kdir/xImage" || die "[$model] the packed kernel is not output/$model/xImage"
 	rm -rf "$x"
-	echo "-> output/$model/kernel-system$SUFFIX.xImage, rootfs-system$SUFFIX.squashfs"
+	result "$kdir/kernel-system$SUFFIX.xImage"
+	result "$kdir/rootfs-system$SUFFIX.squashfs"
 done

@@ -57,7 +57,7 @@ for MODEL in "${MODELS[@]}"; do
 	if [ $UBOOT = 1 ]; then
 		"$HERE/build_uboot.sh" --jobs "$JOBS" "$MODEL"
 	else
-		echo "skipped (--no-uboot)"
+		info "skipped (--no-uboot)"
 	fi
 done
 
@@ -71,14 +71,13 @@ for MODEL in "${MODELS[@]}"; do
 	"$HERE/pack_recovery.sh" "$MODEL"
 	zip=$OUT/recovery-hiby_$MODEL.zip
 	zip_flat "$zip" "$OUT/kernel2-recovery.xImage" "$OUT/rootfs2-recovery.squashfs"
-	echo "  -> output/$MODEL/$(basename "$zip")"
+	result "$zip"
 done
 
-echo
-echo "##### done. Flash with Zee's bootloader in fastboot (hold Volume down at power-on):"
+step "done. Flash with Zee's bootloader in fastboot (hold Volume down at power-on):"
 for MODEL in "${MODELS[@]}"; do
-	echo "  fastboot flash kernel2 output/$MODEL/kernel2-recovery.xImage"
-	echo "  fastboot flash rootfs2 output/$MODEL/rootfs2-recovery.squashfs"
+	info "fastboot flash kernel2 output/$MODEL/kernel2-recovery.xImage"
+	info "fastboot flash rootfs2 output/$MODEL/rootfs2-recovery.squashfs"
 done
-echo "  fastboot reboot recovery"
-echo "(or ./flash_recovery.sh [model], which does the same)"
+info "fastboot reboot recovery"
+info "(or ./flash_recovery.sh [model], which does the same)"
